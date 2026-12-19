@@ -66,6 +66,17 @@ describe('time', () => {
     expect(next([running])).toBeUndefined();
     expect(next([running, make({ id: 4, day: 0 })], 'any')).toBe(4);
   });
+  it('orders meetings at the same time by distance, online ones last', () => {
+    const list = [
+      make({ id: 1, time: '20:00:00', name: 'A', attendance_option: 'online' }),
+      make({ id: 2, time: '20:00:00', name: 'B', latitude: 41 }),
+      make({ id: 3, time: '20:00:00', name: 'C', latitude: 40.71 }),
+      make({ id: 4, time: '19:00:00', name: 'D', latitude: 42 }),
+    ];
+    const ids = (near?: [number, number]) => toSections([...list], 6, now, near)[0].meetings.map((m) => m.id);
+    expect(ids([-74, 40.7])).toEqual([4, 3, 2, 1]);
+    expect(ids()).toEqual([4, 1, 2, 3]);
+  });
   it('puts finished meetings last', () => {
     const sections = toSections([make({ id: 1 }), make({ id: 2, time: '20:00:00' })], 6, now);
     expect(sections.map((s) => [s.kind, s.meetings[0].id])).toEqual([['today', 2], ['past', 1]]);

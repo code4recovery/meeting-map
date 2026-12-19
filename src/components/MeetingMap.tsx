@@ -16,6 +16,16 @@ import { msg } from '../lib/i18n';
 
 setWorkerUrl(workerUrl);
 
+const credit = (name: string, url: string) => `<a href="${url}" target="_blank" rel="noreferrer">${name}</a>`;
+/** Each of these is required. OpenFreeMap, which serves the tiles, makes its own credit optional: it's in the README. */
+const CREDITS = `© ${[
+  credit('OpenStreetMap', 'https://www.openstreetmap.org/copyright'),
+  credit('OpenMapTiles', 'https://openmaptiles.org/'),
+  credit('Stadia Maps', 'https://stadiamaps.com/attribution/'),
+].join(' · ')}`;
+/** The shortest OpenStreetMap's attribution guidelines allow before collapsing the credits by itself. */
+const CREDITS_MS = 5000;
+
 export interface View {
   center: [lng: number, lat: number];
   zoom: number;
@@ -87,6 +97,8 @@ async function loadStyle(dark: boolean, signal: AbortSignal): Promise<StyleSpeci
   const response = await fetch(`https://tiles.openfreemap.org/styles/liberty`, { signal });
   if (!response.ok) throw new Error(`Map style failed (${response.status})`);
   const style: StyleSpecification = await response.json();
+  // CREDITS covers the tiles, in fewer words than they ask for by default.
+  for (const source of Object.values(style.sources)) if (source.type === 'vector') source.attribution = '';
   style.layers = style.layers.filter(
     ({ id }) => !/^poi_r|^building-3d|one_way_arrow|rail_hatching|^road_area_pattern|^natural_earth/.test(id),
   );
@@ -175,11 +187,17 @@ export function MeetingMap(props: Props) {
     });
     mapRef.current = map;
     map.touchZoomRotate.disableRotation();
-    map.addControl(new AttributionControl({
-      compact: true,
-      customAttribution: '<a href="https://stadiamaps.com/" target="_blank" rel="noreferrer">© Stadia Maps</a>',
-    }), 'bottom-right');
+    map.addControl(new AttributionControl({ compact: true, customAttribution: CREDITS }), 'bottom-right');
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
+
+    // They shrink to a button that opens them again, as they also do when the map is dragged.
+    let creditsTimer: ReturnType<typeof setTimeout> | undefined;
+    map.once('load', () => {
+      creditsTimer = setTimeout(
+        () => map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'),
+        CREDITS_MS,
+      );
+    });
 
     const report = () => reportView(map, latest.current);
     report();
@@ -200,6 +218,7 @@ export function MeetingMap(props: Props) {
     map.on('mouseenter', 'meetings', () => (map.getCanvas().style.cursor = 'pointer'));
     map.on('mouseleave', 'meetings', () => (map.getCanvas().style.cursor = ''));
     return () => {
+      clearTimeout(creditsTimer);
       map.remove();
       mapRef.current = null;
     };

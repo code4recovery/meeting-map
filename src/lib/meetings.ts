@@ -244,7 +244,13 @@ export interface Section {
 }
 
 /** Sections by day beginning with today, with today's finished meetings moved to the end. */
-export function toSections(meetings: Meeting[], day: Day, now: Date): Section[] {
+export function toSections(
+  meetings: Meeting[],
+  day: Day,
+  now: Date,
+  /** Meetings at the same time are ordered by distance from here. Those without a place come last. */
+  near: [lng: number, lat: number] | null = null,
+): Section[] {
   const today = now.getDay();
   const days: Meeting[][] = DAYS.map(() => []);
   const past: Meeting[] = [];
@@ -254,8 +260,14 @@ export function toSections(meetings: Meeting[], day: Day, now: Date): Section[] 
     else if (m.day === today && meetingStatus(m, now)?.kind === 'past') past.push(m);
     else days[m.day]?.push(m);
   }
+  const distances = new Map(near ? meetings.map((m) => [m, distanceMiles(m, near) ?? Infinity]) : []);
+  const byDistance = (a: Meeting, b: Meeting) => {
+    const from = distances.get(a);
+    const to = distances.get(b);
+    return from === undefined || to === undefined || from === to ? 0 : from - to;
+  };
   const byTime = (a: Meeting, b: Meeting) =>
-    (a.time ?? '99').localeCompare(b.time ?? '99') || a.name.localeCompare(b.name);
+    (a.time ?? '99').localeCompare(b.time ?? '99') || byDistance(a, b) || a.name.localeCompare(b.name);
   return DAYS.map((_, i): Section => {
     const index = (today + i) % 7;
     return { kind: i === 0 ? 'today' : i === 1 ? 'tomorrow' : 'later', day: index, meetings: days[index] };
