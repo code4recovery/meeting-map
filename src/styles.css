@@ -5,6 +5,7 @@
   --raised: #fff;
   --hover: #f6f6f8;
   --line: #e4e4e8;
+  --divider: #efeff2;
   --text: #1b1b20;
   --muted: #64646e;
   --accent: #4a4fd6;
@@ -24,6 +25,7 @@
     --raised: #4b4b53;
     --hover: #26262a;
     --line: #35353b;
+    --divider: #2a2a2f;
     --text: #f3f3f6;
     --muted: #a3a3ae;
     --accent: #a0a4ff;
@@ -106,6 +108,7 @@ h1:focus { outline: none; }
 /* List */
 .list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom); }
 .list-item { position: absolute; top: 0; left: 0; width: 100%; }
+.list-item.divided { border-bottom: 1px solid var(--divider); }
 .section-title { padding: 14px 16px 5px; font-size: 13px; font-weight: 600; }
 .section-title span { margin-left: 4px; color: var(--muted); font-weight: 400; }
 .row { display: flex; align-items: flex-start; margin: 0 8px; padding-right: 2px; border-radius: 10px; }

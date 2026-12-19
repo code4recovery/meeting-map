@@ -60,7 +60,8 @@ export function MeetingList({ sections, resetKey, ...row }: Props) {
               key={key}
               ref={virtualizer.measureElement}
               data-index={index}
-              className="list-item"
+              // Between meetings only: section headings already separate the groups.
+              className={`list-item${item.kind === 'meeting' && items[index + 1]?.kind === 'meeting' ? ' divided' : ''}`}
               style={{ transform: `translateY(${start}px)` }}
             >
               {item.kind === 'header' ? (
