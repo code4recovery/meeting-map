@@ -71,8 +71,10 @@ h1:focus { outline: none; }
 .days button:hover { background: var(--hover); }
 .days button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 
-.filters { display: flex; gap: 8px; }
+.filters { display: flex; gap: 6px; }
 .filters .segmented { flex: 1; }
+.filters .segmented button { flex: 1 1 auto; padding: 0 7px; }
+.filters .button { gap: 5px; padding: 0 10px; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 16px; border-radius: 10px; background: var(--fill); color: var(--text); font-weight: 600; text-decoration: none; white-space: nowrap; }
 .button.primary { background: var(--accent); color: var(--on-accent); }
 .button.compact { min-height: 34px; padding: 0 12px; border-radius: 9px; font-size: 13px; }

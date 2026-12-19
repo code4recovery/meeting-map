@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ChevronLeft, Heart, LocateFixed, MapPin, Search, SlidersHorizontal, X } from 'lucide-react';
+import { ChevronLeft, Heart, LocateFixed, MapPin, Search, X } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { fetchMeetings, fetchTypes, lookUpIpLocation, searchPlaces, type Day, type Meeting, type Place, type Program } from './api';
 import { MeetingDetail } from './components/MeetingDetail';
@@ -38,7 +38,7 @@ export function App() {
   const [view, setView] = useState<View | null>(null);
   const [day, setDay] = useState<Day>(() => new Date().getDay());
   const [query, setQuery] = useState('');
-  const [tab, setTab] = useState<'nearby' | 'saved'>('nearby');
+  const [saved, setSaved] = useState(false);
   const [selected, setSelected] = useState<Meeting | null>(null);
   const [place, setPlace] = useState<string | null>(null);
   const [hovered, setHovered] = useState<Meeting | null>(null);
@@ -48,11 +48,11 @@ export function App() {
   const [snap, setSnap] = useState<Snap>('half');
 
   const map = useRef<MapHandle>(null);
+  const viewBeforeSaved = useRef<View | null>(null);
   const now = useNow();
   const mobile = useMediaQuery('(max-width: 700px)');
   const dark = useMediaQuery('(prefers-color-scheme: dark)');
   const types = typesByProgram[program] ?? [];
-  const saved = tab === 'saved';
 
   /* ---------- Data ---------- */
 
@@ -178,13 +178,21 @@ export function App() {
     setShowTypes(false);
   }
 
-  function changeTab(next: 'nearby' | 'saved') {
+  /** Saved meetings can be anywhere, so the map goes to them and comes back afterwards. */
+  function showSaved() {
     clearPanels();
     setQuery('');
-    setTab(next);
-    if (next === 'saved') {
-      map.current?.fit(favoriteList.filter(hasPin).map((m) => [m.longitude, m.latitude]));
-    }
+    viewBeforeSaved.current = view;
+    setSaved(true);
+    map.current?.fit(favoriteList.filter(hasPin).map((m) => [m.longitude, m.latitude]));
+  }
+
+  /** Using any other control goes back to finding meetings. */
+  function leaveSaved() {
+    if (!saved) return;
+    clearPanels();
+    setSaved(false);
+    if (viewBeforeSaved.current) map.current?.restore(viewBeforeSaved.current);
   }
 
   function toggleFavorite(meeting: Meeting) {
@@ -193,10 +201,11 @@ export function App() {
 
   function changeView(next: View) {
     setView(next);
-    if (next.zoom >= MIN_ZOOM) setSavedView({ center: next.center, zoom: next.zoom });
+    if (next.zoom >= MIN_ZOOM && !saved) setSavedView({ center: next.center, zoom: next.zoom });
   }
 
   const locate = () => {
+    leaveSaved();
     clearPanels();
     setQuery('');
     setLocating('busy');
@@ -235,89 +244,90 @@ export function App() {
       <Sidebar mobile={mobile} snap={snap} onSnap={setSnap}>
         <div className="browse" inert={covered}>
           <div className="controls">
-            <Segmented
-              label="Show"
-              value={tab}
-              onChange={changeTab}
-              options={[['nearby', 'Find meetings'], ['saved', favoriteList.length ? `Saved (${favoriteList.length})` : 'Saved']]}
-            />
-            {!saved && (
-              <>
-                <div className="search-row">
-                  <form
-                    className="search"
-                    role="search"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (base.length === 0 && places[0]) goTo(places[0]);
-                    }}
+            <div className="search-row">
+              <form
+                className="search"
+                role="search"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (base.length === 0 && places[0]) goTo(places[0]);
+                }}
+              >
+                <Search size={17} aria-hidden />
+                <input
+                  value={query}
+                  onChange={(e) => {
+                    leaveSaved();
+                    setQuery(e.target.value);
+                    setPlace(null);
+                  }}
+                  onFocus={() => mobile && setSnap('full')}
+                  placeholder="City, address, meeting"
+                  aria-label="Search for a place or a meeting"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+                {query && (
+                  <button type="button" className="icon-button" aria-label="Clear search" onClick={() => setQuery('')}>
+                    <X size={16} aria-hidden />
+                  </button>
+                )}
+              </form>
+              <button className="button near-me" onClick={locate} disabled={locating === 'busy'}>
+                <LocateFixed size={16} aria-hidden /> {locating === 'busy' ? 'Locating…' : 'Near me'}
+              </button>
+            </div>
+            {locating === 'failed' && (
+              <p className="notice" role="alert">
+                Your location isn’t available. Allow location access in your browser, or search for your city.
+              </p>
+            )}
+            <div className="days" role="group" aria-label="Day">
+              {DAYS.map((_, i) => (today + i) % 7).map((d) => (
+                <button key={d} aria-pressed={!saved && d === day} aria-label={DAYS[d]} onClick={() => { leaveSaved(); setDay(d); }}>
+                  {d === today ? 'Today' : DAYS[d].slice(0, 3)}
+                </button>
+              ))}
+              <button aria-pressed={!saved && day === 'any'} onClick={() => { leaveSaved(); setDay('any'); }}>Any</button>
+            </div>
+            <div className="filters">
+              <Segmented
+                label="Attendance"
+                value={saved ? null : attendance}
+                onChange={(next: Attendance) => { leaveSaved(); setAttendance(next); }}
+                options={[['in_person', 'In person'], ['online', 'Online'], ['all', 'All']]}
+              />
+              <button
+                className={`button compact${saved ? ' on' : ''}`}
+                aria-pressed={saved}
+                onClick={() => (saved ? leaveSaved() : showSaved())}
+              >
+                <Heart size={14} fill={saved ? 'currentColor' : 'none'} aria-hidden /> Saved
+              </button>
+              <button
+                className={`button compact${types.length && !saved ? ' on' : ''}`}
+                onClick={() => { leaveSaved(); setShowTypes(true); if (mobile) setSnap('full'); }}
+              >
+                Types{types.length > 0 && ` (${types.length})`}
+              </button>
+            </div>
+            {!saved && (types.length > 0 || program === 'MA') && (
+              <div className="chips">
+                {program === 'MA' && (
+                  <button onClick={() => setProgram('AA')} aria-label="Remove filter Marijuana Anonymous">
+                    Marijuana Anonymous <X size={13} aria-hidden />
+                  </button>
+                )}
+                {types.map((t) => (
+                  <button
+                    key={t}
+                    aria-label={`Remove filter ${typeNames.get(t) ?? t}`}
+                    onClick={() => setTypesByProgram({ ...typesByProgram, [program]: types.filter((x) => x !== t) })}
                   >
-                    <Search size={17} aria-hidden />
-                    <input
-                      value={query}
-                      onChange={(e) => {
-                        setQuery(e.target.value);
-                        setPlace(null);
-                      }}
-                      onFocus={() => mobile && setSnap('full')}
-                      placeholder="City, address, meeting"
-                      aria-label="Search for a place or a meeting"
-                      autoComplete="off"
-                      spellCheck={false}
-                    />
-                    {query && (
-                      <button type="button" className="icon-button" aria-label="Clear search" onClick={() => setQuery('')}>
-                        <X size={16} aria-hidden />
-                      </button>
-                    )}
-                  </form>
-                  <button className="button near-me" onClick={locate} disabled={locating === 'busy'}>
-                    <LocateFixed size={16} aria-hidden /> {locating === 'busy' ? 'Locating…' : 'Near me'}
+                    {typeNames.get(t) ?? t} <X size={13} aria-hidden />
                   </button>
-                </div>
-                {locating === 'failed' && (
-                  <p className="notice" role="alert">
-                    Your location isn’t available. Allow location access in your browser, or search for your city.
-                  </p>
-                )}
-                <div className="days" role="group" aria-label="Day">
-                  {DAYS.map((_, i) => (today + i) % 7).map((d) => (
-                    <button key={d} aria-pressed={d === day} aria-label={DAYS[d]} onClick={() => setDay(d)}>
-                      {d === today ? 'Today' : DAYS[d].slice(0, 3)}
-                    </button>
-                  ))}
-                  <button aria-pressed={day === 'any'} onClick={() => setDay('any')}>Any</button>
-                </div>
-                <div className="filters">
-                  <Segmented
-                    label="Attendance"
-                    value={attendance}
-                    onChange={(next: Attendance) => setAttendance(next)}
-                    options={[['in_person', 'In person'], ['online', 'Online'], ['all', 'All']]}
-                  />
-                  <button className={`button compact${types.length ? ' on' : ''}`} onClick={() => { setShowTypes(true); if (mobile) setSnap('full'); }}>
-                    <SlidersHorizontal size={15} aria-hidden /> Types{types.length > 0 && ` (${types.length})`}
-                  </button>
-                </div>
-                {(types.length > 0 || program === 'MA') && (
-                  <div className="chips">
-                    {program === 'MA' && (
-                      <button onClick={() => setProgram('AA')} aria-label="Remove filter Marijuana Anonymous">
-                        Marijuana Anonymous <X size={13} aria-hidden />
-                      </button>
-                    )}
-                    {types.map((t) => (
-                      <button
-                        key={t}
-                        aria-label={`Remove filter ${typeNames.get(t) ?? t}`}
-                        onClick={() => setTypesByProgram({ ...typesByProgram, [program]: types.filter((x) => x !== t) })}
-                      >
-                        {typeNames.get(t) ?? t} <X size={13} aria-hidden />
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </>
+                ))}
+              </div>
             )}
           </div>
 
@@ -360,7 +370,7 @@ export function App() {
               onHover={mobile ? () => {} : setHovered}
               from={location}
               now={now}
-              resetKey={[tab, day, place, text, attendance, types, program].join('|')}
+              resetKey={[saved, day, place, text, attendance, types, program, ...(saved || !view ? [] : [view.center, view.zoom, loaded.length])].join('|')}
             />
           ) : (
             <div className="empty">{renderEmpty()}</div>

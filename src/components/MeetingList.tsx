@@ -2,7 +2,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { Heart, Video } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
 import type { Meeting } from '../api';
-import { cleanText, distanceMiles, formatDistance, formatTime, isOnlineOnly, meetingStatus, type Section, type Status } from '../lib/meetings';
+import { cleanText, distanceMiles, formatDistance, formatTime, isOnlineOnly, meetingStatus, nextMeeting, type Section, type Status } from '../lib/meetings';
 
 interface Props {
   sections: Section[];
@@ -14,7 +14,7 @@ interface Props {
   onHover(meeting: Meeting | null): void;
   from: [number, number] | null;
   now: Date;
-  /** Changing this scrolls the list back to the top. */
+  /** Changing this scrolls the list to the next meeting. */
   resetKey: string;
 }
 
@@ -42,7 +42,12 @@ export function MeetingList({ sections, resetKey, ...row }: Props) {
   });
 
   useEffect(() => {
-    scroller.current?.scrollTo({ top: 0 });
+    const next = nextMeeting(sections, row.now);
+    const index = items.findIndex((item) => item.kind === 'meeting' && item.meeting === next);
+    // Index 1 is the first meeting: show the heading above it too.
+    if (index > 1) virtualizer.scrollToIndex(index, { align: 'start' });
+    else scroller.current?.scrollTo({ top: 0 });
+    // Only when the list itself changes: not every minute, and not while someone is reading.
   }, [resetKey]);
 
   return (

@@ -204,6 +204,19 @@ export function toSections(meetings: Meeting[], day: Day, now: Date): Section[] 
     .map((s) => ({ ...s, meetings: s.meetings.sort(byTime) }));
 }
 
+/** How late you can be and still reasonably walk in. */
+const GRACE_MINUTES = 10;
+
+/** The first meeting that hasn't started yet, or started within the grace period. */
+export function nextMeeting(sections: Section[], now: Date): Meeting | undefined {
+  for (const { title, meetings } of sections) {
+    if (title === 'Earlier today') continue;
+    if (title !== 'Today') return meetings[0];
+    const next = meetings.find((m) => !m.time || toMinutes(m.time) >= clockIn(m.timezone, now).minutes - GRACE_MINUTES);
+    if (next) return next;
+  }
+}
+
 /* ---------- Untrusted feed content ---------- */
 
 /** Only web links: feeds are third-party content. */

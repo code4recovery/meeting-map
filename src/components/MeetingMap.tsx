@@ -28,6 +28,8 @@ export interface MapHandle {
   fit(points: [number, number][]): void;
   /** Starts somewhere else, without animating. */
   jumpTo(center: [number, number], zoom: number): void;
+  /** Returns to an earlier view exactly. */
+  restore(view: Pick<View, 'center' | 'zoom'>): void;
   locate(): void;
 }
 
@@ -264,6 +266,7 @@ export function MeetingMap(props: Props) {
         });
       },
       jumpTo: (center, zoom) => void mapRef.current?.easeTo({ center, zoom, offset: offset(), duration: 0 }),
+      restore: ({ center, zoom }) => void mapRef.current?.jumpTo({ center, zoom }),
       locate() {
         // False when the browser has no location support or the user has blocked it.
         if (!geolocate.current?.trigger()) latest.current.onLocateError();
