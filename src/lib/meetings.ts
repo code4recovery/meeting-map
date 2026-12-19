@@ -131,19 +131,19 @@ const isLanguage = (code: string) => Object.hasOwn(ISO_LANGUAGES, code);
 
 /**
  * Feeds rarely say a meeting is in English, only when it isn't. Sign language
- * (ASL) is an access feature here: it doesn't say what's spoken.
+ * (ASL) is a feature here: it doesn't say what's spoken.
  */
 export function assumeEnglish(m: Meeting): Meeting {
   const types = m.types ?? [];
   return types.some(isLanguage) ? m : { ...m, types: [...types, ENGLISH] };
 }
 
-const PEOPLE = new Set(['A', 'BE', 'BI', 'G', 'L', 'LGBTQ', 'LGBTQI+', 'M', 'N', 'NB', 'NDG', 'P', 'POC', 'SEN', 'T', 'W', 'Y', 'DD']);
-const ACCESS = new Set(['AL', 'AL-AN', 'ASL', 'BA', 'CCAP', 'CF', 'FF', 'OUT', 'SM', 'X', 'XB', 'DB', 'POA']);
+const COMMUNITIES = new Set(['A', 'BE', 'BI', 'G', 'L', 'LGBTQ', 'LGBTQI+', 'M', 'N', 'NB', 'NDG', 'P', 'POC', 'SEN', 'T', 'W', 'Y', 'DD']);
+const FEATURES = new Set(['AL', 'AL-AN', 'ASL', 'BA', 'CCAP', 'CF', 'FF', 'OUT', 'SM', 'X', 'XB', 'DB', 'POA']);
 /** Already expressed by the attendance filter, or not something to search for. */
 const HIDDEN = new Set(['ONL', 'TC', 'PHN']);
 
-export const TYPE_GROUPS = ['Who it’s for', 'Format', 'Access and amenities', 'Language'] as const;
+export const TYPE_GROUPS = ['Communities', 'Format', 'Features', 'Language'] as const;
 export type TypeGroup = (typeof TYPE_GROUPS)[number];
 
 /** Types worth a line in the list. English alone goes without saying. */
@@ -165,8 +165,8 @@ export function typeNameMap(types: MeetingType[]): Map<string, string> {
 }
 
 export function typeGroup(code: string): TypeGroup {
-  if (PEOPLE.has(code)) return 'Who it’s for';
-  if (ACCESS.has(code)) return 'Access and amenities';
+  if (COMMUNITIES.has(code)) return 'Communities';
+  if (FEATURES.has(code)) return 'Features';
   if (isLanguage(code)) return 'Language';
   return 'Format';
 }
