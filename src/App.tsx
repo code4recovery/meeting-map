@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Ban, ChevronLeft, Heart, ListFilter, LocateFixed, MapPin, Search, X } from 'lucide-react';
+import { Ban, ChevronLeft, Heart, ListFilter, LoaderCircle, LocateFixed, MapPin, Search, X } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { fetchMeetings, fetchTypes, lookUpIpLocation, searchPlaces, type Day, type Meeting, type Place, type Program } from './api';
 import { MeetingDetail } from './components/MeetingDetail';
@@ -216,13 +216,33 @@ export function App() {
     if (next.zoom >= MIN_ZOOM && !saved) setSavedView({ center: next.center, zoom: next.zoom });
   }
 
-  const locate = () => {
+  /** Near me is a toggle: the second press takes the dot off the map and forgets the position. */
+  function toggleNearMe() {
+    if (locating === 'busy') return;
+    if (location) {
+      setLocation(null);
+      return;
+    }
     leaveSaved();
     clearPanels();
     setQuery('');
+    if (!navigator.geolocation) {
+      setLocating('failed');
+      return;
+    }
     setLocating('busy');
-    map.current?.locate();
-  };
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const at: [number, number] = [coords.longitude, coords.latitude];
+        setLocating('idle');
+        setLocation(at);
+        if (mobile) setSnap('half');
+        map.current?.showMe(at);
+      },
+      () => setLocating('failed'),
+      { timeout: 10_000, maximumAge: 60_000 },
+    );
+  }
 
   /* ---------- Render ---------- */
 
@@ -242,16 +262,11 @@ export function App() {
         initial={initialView}
         data={geojson}
         active={active}
+        me={location}
         dark={dark}
         coveredHeight={coveredHeight}
         onView={changeView}
         onPick={pickPlace}
-        onLocate={(at) => {
-          setLocation(at);
-          setLocating('idle');
-          if (mobile) setSnap('half');
-        }}
-        onLocateError={() => setLocating('failed')}
       />
       <Sidebar mobile={mobile} snap={snap} onSnap={setSnap}>
         <div className="browse" inert={covered}>
@@ -285,8 +300,16 @@ export function App() {
                   </button>
                 )}
               </form>
-              <button className="button near-me" onClick={locate} disabled={locating === 'busy'}>
-                <LocateFixed size={16} aria-hidden /> {locating === 'busy' ? 'Locating…' : 'Near me'}
+              <button
+                className={`button near-me${location ? ' on' : ''}`}
+                aria-pressed={location !== null}
+                aria-busy={locating === 'busy'}
+                onClick={toggleNearMe}
+              >
+                {locating === 'busy'
+                  ? <LoaderCircle size={16} className="spinner" aria-hidden />
+                  : <LocateFixed size={16} aria-hidden />}
+                Near me
               </button>
             </div>
             {locating === 'failed' && (
