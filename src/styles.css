@@ -151,6 +151,10 @@ h1:focus { outline: none; }
 .overlay-foot .button { width: 100%; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
 .actions .button { flex: 1; }
+.calendar-options { flex-basis: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 5px; }
+.calendar-options > * { display: flex; align-items: center; width: 100%; min-height: var(--tap); padding: 0 13px; color: var(--accent); font-weight: 500; text-align: left; text-decoration: none; }
+.calendar-options > * + * { border-top: 1px solid var(--divider); }
+.calendar-options > *:hover { background: var(--hover); }
 .notice { margin: 0 0 16px; padding: 11px 13px; border-radius: 5px; background: var(--notice); font-size: 14px; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .tags li { padding: 3px 10px; border-radius: 13px; background: var(--fill); font-size: 13px; }

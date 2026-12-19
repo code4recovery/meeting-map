@@ -193,7 +193,7 @@ export function typeGroup(code: string): TypeGroup {
 
 /* ---------- Time ---------- */
 
-const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+export const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
 export function formatTime(time: string | null, locale = uiLocale): string {
   if (!time) return msg.timeVaries;

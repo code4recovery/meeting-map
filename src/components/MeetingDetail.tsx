@@ -1,6 +1,7 @@
-import { ChevronLeft, ExternalLink, MapPin, Navigation, Phone, Video } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { CalendarPlus, ChevronLeft, ExternalLink, MapPin, Navigation, Phone, Video } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import type { Meeting } from '../api';
+import { googleCalendarUrl, toEvent, toIcs } from '../lib/calendar';
 import { dayNames, locale, msg, shortDayNames } from '../lib/i18n';
 import { cleanText, directionsUrl, formatTime, hasPin, isOnlineOnly, listedTypes, meetingStatus, safeUrl } from '../lib/meetings';
 import { FavoriteButton, StatusLabel } from './MeetingList';
@@ -64,6 +65,7 @@ export function MeetingDetail({
           {phone && (
             <a className="button" href={`tel:${encodeURIComponent(phone)}`}><Phone size={16} aria-hidden /> {msg.callIn}</a>
           )}
+          <AddToCalendar key={m.id} meeting={m} />
         </div>
 
         {stale && (
@@ -133,6 +135,33 @@ export function MeetingDetail({
         )}
       </div>
     </article>
+  );
+}
+
+function AddToCalendar({ meeting }: { meeting: Meeting }) {
+  const [open, setOpen] = useState(false);
+  const event = toEvent(meeting, new Date());
+  if (!event) return null;
+
+  function download() {
+    const url = URL.createObjectURL(new Blob([toIcs(event!, meeting.id, new Date())], { type: 'text/calendar' }));
+    Object.assign(document.createElement('a'), { href: url, download: `${meeting.slug || 'meeting'}.ics` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    setOpen(false);
+  }
+
+  return (
+    <>
+      <button className="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <CalendarPlus size={16} aria-hidden /> {msg.addToCalendar}
+      </button>
+      {open && (
+        <div className="calendar-options">
+          <a href={googleCalendarUrl(event)} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>Google Calendar</a>
+          <button onClick={download}>{msg.otherCalendars}</button>
+        </div>
+      )}
+    </>
   );
 }
 

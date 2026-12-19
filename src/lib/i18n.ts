@@ -107,6 +107,8 @@ const en = {
   directions: 'Directions',
   joinOnline: 'Join online',
   callIn: 'Call in',
+  addToCalendar: 'Add to calendar',
+  otherCalendars: 'Apple, Outlook or other',
   stale: (days: number) =>
     `This meeting hasn’t appeared in its source listing for ${days} days. Check that it’s still running before you go.`,
   location: 'Location',
@@ -204,6 +206,8 @@ const es: Messages = {
   directions: 'Cómo llegar',
   joinOnline: 'Unirse en línea',
   callIn: 'Unirse por teléfono',
+  addToCalendar: 'Añadir al calendario',
+  otherCalendars: 'Apple, Outlook u otro',
   stale: (days) =>
     `Esta reunión no aparece en su listado de origen desde hace ${days} días. Confirma que sigue activa antes de ir.`,
   location: 'Lugar',
@@ -299,6 +303,8 @@ const fr: Messages = {
   directions: 'Itinéraire',
   joinOnline: 'Rejoindre en ligne',
   callIn: 'Rejoindre par téléphone',
+  addToCalendar: 'Ajouter au calendrier',
+  otherCalendars: 'Apple, Outlook ou autre',
   stale: (days) =>
     `Cette réunion n’apparaît plus dans sa liste d’origine depuis ${days} jours. Vérifiez qu’elle a toujours lieu avant de vous déplacer.`,
   location: 'Lieu',
