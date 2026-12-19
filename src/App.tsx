@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, ChevronLeft, Heart, ListFilter, LoaderCircle, LocateFixed, MapPin, Search, X } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { fetchMeetings, fetchTypes, isNickname, isPlaceSearch, lookUpIpLocation, searchPlaces, type Day, type Meeting, type Place, type Program } from './api';
+import { fetchMeetings, fetchTypes, isNickname, isPlaceSearch, locatePlace, lookUpIpLocation, searchPlaces, type Day, type Meeting, type Place, type Program } from './api';
 import { MeetingDetail } from './components/MeetingDetail';
 import { MeetingList } from './components/MeetingList';
 import { MeetingMap, type MapHandle, type View } from './components/MeetingMap';
@@ -182,7 +182,7 @@ export function App() {
   const placesOptions = (text: string) => ({
     queryKey: ['places', text],
     queryFn: ({ signal }: { signal: AbortSignal }) => searchPlaces(text, closeEnough ? view.center : null, signal),
-    // Photon is a shared free service that blocks heavy use, so don't press it when it's struggling.
+    // Suggestions change with every letter, so a failed one isn't worth another try.
     retry: false,
   });
   const placesQuery = useQuery({
@@ -217,10 +217,14 @@ export function App() {
     }
   }
 
-  function goTo(target: Place) {
+  async function goTo(target: Place) {
+    const position = await queryClient
+      .fetchQuery({ queryKey: ['position', target.id], queryFn: ({ signal }) => locatePlace(target.id, signal), retry: 1 })
+      .catch(() => null);
+    if (!position) return;
     setQuery('');
     clearPanels();
-    map.current?.showPlace(target);
+    map.current?.showPlace(position);
     if (mobile) setSnap('half');
     (document.activeElement as HTMLElement | null)?.blur();
   }
@@ -248,7 +252,7 @@ export function App() {
       }
       if (!isPlaceSearch(typed)) return;
       const [first] = await queryClient.fetchQuery(placesOptions(typed));
-      if (first && unchanged()) goTo(first);
+      if (first && unchanged()) await goTo(first);
     } catch {
       // The list shows its own message when meetings can't be loaded.
     }
@@ -478,7 +482,7 @@ export function App() {
             <ul className="places" aria-label={msg.places}>
               {places.map((p) => (
                 <li key={p.id}>
-                  <button onClick={() => goTo(p)}>
+                  <button onClick={() => void goTo(p)}>
                     <MapPin size={16} aria-hidden />
                     <span><strong>{p.name}</strong><small>{p.detail}</small></span>
                   </button>

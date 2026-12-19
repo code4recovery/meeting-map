@@ -32,8 +32,9 @@ map position and saved meetings are kept in `localStorage`, on the device only.
 ## Outside services
 
 - Map tiles: [OpenFreeMap](https://openfreemap.org), no key.
-- Place search: [Photon](https://photon.komoot.io), a free public server with fair-use limits. It receives what
-  people type in the search box. Host your own or use a paid geocoder before heavy traffic.
+- Place search: [Stadia Maps](https://stadiamaps.com). It receives what people type in the search box. There is no key:
+  each address the site is served from must be listed under the account's authentication settings. Localhost works
+  without an account. Each search costs about 30 credits.
 - Starting point: [GeoJS](https://www.geojs.io) looks up a first-time visitor's IP address to center the map. Returning
   visitors start where they left off, with no lookup.
 

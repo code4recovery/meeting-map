@@ -11,7 +11,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import type { FeatureCollection, Point } from 'geojson';
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
-import type { Bbox, Place } from '../api';
+import type { Bbox, PlacePosition } from '../api';
 import { msg } from '../lib/i18n';
 
 setWorkerUrl(workerUrl);
@@ -23,7 +23,7 @@ export interface View {
 }
 
 export interface MapHandle {
-  showPlace(place: Pick<Place, 'center' | 'bounds'>): void;
+  showPlace(position: PlacePosition): void;
   /** Moves only if the point is out of sight, unless zooming in was asked for. */
   showPoint(center: [number, number], zoomIn?: boolean): void;
   fit(points: [number, number][]): void;
@@ -175,7 +175,10 @@ export function MeetingMap(props: Props) {
     });
     mapRef.current = map;
     map.touchZoomRotate.disableRotation();
-    map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
+    map.addControl(new AttributionControl({
+      compact: true,
+      customAttribution: '<a href="https://stadiamaps.com/" target="_blank" rel="noreferrer">© Stadia Maps</a>',
+    }), 'bottom-right');
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
 
     const report = () => reportView(map, latest.current);
