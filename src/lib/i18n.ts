@@ -84,6 +84,8 @@ const en = {
   allMeetings: 'All meetings',
   inThisArea: (n: number) => `${formatNumber(n)} ${n === 1 ? 'meeting' : 'meetings'} in this area`,
   withinDistance: (n: number, distance: string) => `${formatNumber(n)} ${n === 1 ? 'meeting' : 'meetings'} within ${distance}`,
+  /** Day is null for today. */
+  onOtherDays: (n: number, day: string | null) => `None ${day ? `on ${day}` : 'today'}. ${formatNumber(n)} on other days.`,
   zoomForAll: 'Zoom in to see them all.',
   pickDayForAll: 'Pick one day to see them all.',
 
@@ -97,6 +99,7 @@ const en = {
   loading: 'Loading meetings…',
   noMatch: 'No meetings match',
   noMatchHelp: 'Try another day, a wider area, or fewer filters.',
+  noMatchAnyDay: 'None on other days either. Try a wider area or fewer filters.',
   searchWithin: (distance: string) => `Search within ${distance}`,
   clearFilters: 'Clear filters',
 
@@ -179,6 +182,7 @@ const es: Messages = {
   allMeetings: 'Todas las reuniones',
   inThisArea: (n) => `${formatNumber(n)} ${n === 1 ? 'reunión' : 'reuniones'} en esta zona`,
   withinDistance: (n, distance) => `${formatNumber(n)} ${n === 1 ? 'reunión' : 'reuniones'} a menos de ${distance}`,
+  onOtherDays: (n, day) => `Ninguna ${day ? `el ${day.toLocaleLowerCase()}` : 'hoy'}. ${formatNumber(n)} en otros días.`,
   zoomForAll: 'Acerca el mapa para verlas todas.',
   pickDayForAll: 'Elige un día para verlas todas.',
 
@@ -192,6 +196,7 @@ const es: Messages = {
   loading: 'Cargando reuniones…',
   noMatch: 'No hay reuniones que coincidan',
   noMatchHelp: 'Prueba con otro día, una zona más amplia o menos filtros.',
+  noMatchAnyDay: 'Tampoco hay en otros días. Prueba con una zona más amplia o menos filtros.',
   searchWithin: (distance) => `Buscar a menos de ${distance}`,
   clearFilters: 'Borrar filtros',
 
@@ -272,6 +277,7 @@ const fr: Messages = {
   allMeetings: 'Toutes les réunions',
   inThisArea: (n) => `${formatNumber(n)} ${n <= 1 ? 'réunion' : 'réunions'} dans cette zone`,
   withinDistance: (n, distance) => `${formatNumber(n)} ${n <= 1 ? 'réunion' : 'réunions'} à moins de ${distance}`,
+  onOtherDays: (n, day) => `Aucune ${day ? `le ${day.toLocaleLowerCase()}` : 'aujourd’hui'}. ${formatNumber(n)} les autres jours.`,
   zoomForAll: 'Zoomez pour toutes les voir.',
   pickDayForAll: 'Choisissez un jour pour toutes les voir.',
 
@@ -285,6 +291,7 @@ const fr: Messages = {
   loading: 'Chargement des réunions…',
   noMatch: 'Aucune réunion ne correspond',
   noMatchHelp: 'Essayez un autre jour, une zone plus large ou moins de filtres.',
+  noMatchAnyDay: 'Aucune les autres jours non plus. Essayez une zone plus large ou moins de filtres.',
   searchWithin: (distance) => `Chercher à moins de ${distance}`,
   clearFilters: 'Effacer les filtres',
 
