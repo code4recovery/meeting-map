@@ -95,8 +95,8 @@ h1:focus { outline: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips button { display: inline-flex; align-items: center; gap: 6px; min-height: calc(var(--tap) - 4px); padding: 0 13px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 500; }
 
-.chips .excluded { background: var(--fill); color: var(--text); }
-.chips .excluded svg:first-child { color: var(--heart); }
+/* The same icon that excludes a type in the list. */
+.chips .excluded svg:first-child { color: var(--muted); }
 
 .places { margin: 0 8px 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .places button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 10px; border-radius: 5px; text-align: left; }

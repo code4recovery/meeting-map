@@ -482,7 +482,7 @@ export function App() {
                     aria-label={msg.stopExcluding(typeNames.get(t) ?? t)}
                     onClick={() => setTypeFilters(types, excluded.filter((x) => x !== t))}
                   >
-                    <Ban size={14} aria-hidden /> {typeNames.get(t) ?? t} <X size={13} aria-hidden />
+                    <Ban size={16} aria-hidden /> {typeNames.get(t) ?? t} <X size={13} aria-hidden />
                   </button>
                 ))}
               </div>
