@@ -3,6 +3,17 @@ import type { Bbox, Day, Meeting, MeetingType } from '../api';
 
 export type Attendance = 'all' | 'in_person' | 'online';
 
+/**
+ * The result of pressing one of the two attendance toggles. Both on means all
+ * meetings. Turning off the last one turns on the other, so the list is never
+ * emptied by having neither.
+ */
+export function toggleAttendance(current: Attendance, pressed: 'in_person' | 'online', isOn: boolean): Attendance {
+  const other = pressed === 'in_person' ? 'online' : 'in_person';
+  if (isOn) return other;
+  return current === other ? 'all' : current;
+}
+
 export interface Filters {
   attendance: Attendance;
   /** A meeting must have all of these. */

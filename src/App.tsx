@@ -1,15 +1,14 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ChevronLeft, Heart, LocateFixed, MapPin, Search, X } from 'lucide-react';
+import { Ban, ChevronLeft, Heart, ListFilter, LocateFixed, MapPin, Search, X } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { fetchMeetings, fetchTypes, lookUpIpLocation, searchPlaces, type Day, type Meeting, type Place, type Program } from './api';
 import { MeetingDetail } from './components/MeetingDetail';
 import { MeetingList } from './components/MeetingList';
 import { MeetingMap, type MapHandle, type View } from './components/MeetingMap';
-import { Segmented } from './components/Segmented';
 import { TypePanel } from './components/TypePanel';
 import { useDebounced, useMediaQuery, useNow, usePersistentState } from './lib/hooks';
 import {
-  cleanText, DAYS, filterMeetings, hasPin, inView, placeKey, snapBbox, toGeoJson, toSections, typeNameMap, type Attendance,
+  cleanText, DAYS, filterMeetings, hasPin, inView, placeKey, snapBbox, toggleAttendance, toGeoJson, toSections, typeNameMap, type Attendance,
 } from './lib/meetings';
 
 /** Wider than this covers several states: too many meetings to be a useful list. */
@@ -22,6 +21,8 @@ const NO_TYPES = new Map<string, string>();
 const IP_ZOOM = 10;
 /** Arriving later than this would be a surprise jump rather than a starting point. */
 const IP_TIMEOUT = 4000;
+
+const ATTENDANCE = [['in_person', 'In person'], ['online', 'Online']] as const;
 
 type Snap = 'peek' | 'half' | 'full';
 const SNAPS: Snap[] = ['peek', 'half', 'full'];
@@ -302,12 +303,19 @@ export function App() {
               <button aria-pressed={!saved && day === 'any'} onClick={() => { leaveSaved(); setDay('any'); }}>Any</button>
             </div>
             <div className="filters">
-              <Segmented
-                label="Attendance"
-                value={saved ? null : attendance}
-                onChange={(next: Attendance) => { leaveSaved(); setAttendance(next); }}
-                options={[['in_person', 'In person'], ['online', 'Online'], ['all', 'All']]}
-              />
+              {ATTENDANCE.map(([id, label]) => {
+                const on = !saved && (attendance === id || attendance === 'all');
+                return (
+                  <button
+                    key={id}
+                    className={`button compact wide${on ? ' on' : ''}`}
+                    aria-pressed={on}
+                    onClick={() => { leaveSaved(); setAttendance(toggleAttendance(attendance, id, on)); }}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
               {(saved || favoriteList.length > 0) && (
                 <button
                   className={`button compact${saved ? ' on' : ''}`}
@@ -316,14 +324,16 @@ export function App() {
                   title="Saved meetings"
                   onClick={() => (saved ? leaveSaved() : showSaved())}
                 >
-                  <Heart size={16} fill={saved ? 'currentColor' : 'none'} aria-hidden />
+                  <Heart size={18} fill={saved ? 'currentColor' : 'none'} aria-hidden />
                 </button>
               )}
               <button
                 className={`button compact${typeFilterCount && !saved ? ' on' : ''}`}
+                aria-label={typeFilterCount ? `Meeting types, ${typeFilterCount} chosen` : 'Meeting types'}
+                title="Meeting types"
                 onClick={() => { leaveSaved(); setShowTypes(true); if (mobile) setSnap('full'); }}
               >
-                Types{typeFilterCount > 0 && ` (${typeFilterCount})`}
+                <ListFilter size={18} aria-hidden /> {typeFilterCount > 0 && typeFilterCount}
               </button>
             </div>
             {!saved && (typeFilterCount > 0 || program === 'MA') && (
@@ -349,7 +359,7 @@ export function App() {
                     aria-label={`Stop excluding ${typeNames.get(t) ?? t}`}
                     onClick={() => setTypeFilters(types, excluded.filter((x) => x !== t))}
                   >
-                    Excluding {typeNames.get(t) ?? t} <X size={13} aria-hidden />
+                    <Ban size={14} aria-hidden /> {typeNames.get(t) ?? t} <X size={13} aria-hidden />
                   </button>
                 ))}
               </div>
