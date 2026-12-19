@@ -102,7 +102,7 @@ function Row({
             {where}
           </span>
           <span className="row-meta row-types">
-            {m.attendance_option === 'hybrid' && (
+            {m.attendance_option === 'hybrid' && !isOnlineOnly(m) && (
               <span className="hybrid"><Video size={12} aria-hidden /> Also online{types.length > 0 && ' · '}</span>
             )}
             {types.join(', ')}

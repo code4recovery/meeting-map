@@ -31,6 +31,7 @@ export function App() {
   // Remembered between visits, on this device only.
   const [program, setProgram] = usePersistentState<Program>('mf.program', 'AA');
   const [typesByProgram, setTypesByProgram] = usePersistentState<Record<Program, string[]>>('mf.types', { AA: [], MA: [] });
+  const [excludedByProgram, setExcludedByProgram] = usePersistentState<Record<Program, string[]>>('mf.excluded', { AA: [], MA: [] });
   const [attendance, setAttendance] = usePersistentState<Attendance>('mf.attendance', 'in_person');
   const [favorites, setFavorites] = usePersistentState<Record<number, Meeting>>('mf.favorites', {});
   const [savedView, setSavedView] = usePersistentState<Pick<View, 'center' | 'zoom'> | null>('mf.view', null);
@@ -53,6 +54,8 @@ export function App() {
   const mobile = useMediaQuery('(max-width: 700px)');
   const dark = useMediaQuery('(prefers-color-scheme: dark)');
   const types = typesByProgram[program] ?? [];
+  const excluded = excludedByProgram[program] ?? [];
+  const typeFilterCount = types.length + excluded.length;
 
   /* ---------- Data ---------- */
 
@@ -76,8 +79,8 @@ export function App() {
   const loaded = closeEnough ? (meetingsQuery.data?.meetings ?? NO_MEETINGS) : NO_MEETINGS;
   const text = useDeferredValue(query);
   const base = useMemo(
-    () => filterMeetings(view ? loaded.filter((m) => inView(m, view.bounds)) : loaded, { attendance, types, query: text }, typeNames),
-    [loaded, view, attendance, types, text, typeNames],
+    () => filterMeetings(view ? loaded.filter((m) => inView(m, view.bounds)) : loaded, { attendance, types, excluded, query: text }, typeNames),
+    [loaded, view, attendance, types, excluded, text, typeNames],
   );
   const favoriteList = useMemo(() => Object.values(favorites), [favorites]);
   const pool = saved ? favoriteList : base;
@@ -89,9 +92,11 @@ export function App() {
     return counts;
   }, [base]);
   // All loaded matches, not just those in view, so pins are already there when the map is dragged.
+  // Someone looking for online meetings has no use for where the hybrid ones are held.
+  const showPins = saved || attendance !== 'online';
   const geojson = useMemo(
-    () => toGeoJson(saved ? favoriteList : filterMeetings(loaded, { attendance, types, query: text }, typeNames)),
-    [saved, favoriteList, loaded, attendance, types, text, typeNames],
+    () => toGeoJson(!showPins ? NO_MEETINGS : saved ? favoriteList : filterMeetings(loaded, { attendance, types, excluded, query: text }, typeNames)),
+    [showPins, saved, favoriteList, loaded, attendance, types, excluded, text, typeNames],
   );
 
   // Favorites are stored whole so they work offline; refresh them whenever newer data goes by.
@@ -195,6 +200,12 @@ export function App() {
     if (viewBeforeSaved.current) map.current?.restore(viewBeforeSaved.current);
   }
 
+  function setTypeFilters(include: string[], exclude: string[]) {
+    setTypesByProgram({ ...typesByProgram, [program]: include });
+    setExcludedByProgram({ ...excludedByProgram, [program]: exclude });
+    setPlace(null);
+  }
+
   function toggleFavorite(meeting: Meeting) {
     setFavorites(({ [meeting.id]: existing, ...rest }) => (existing ? rest : { ...rest, [meeting.id]: meeting }));
   }
@@ -216,8 +227,8 @@ export function App() {
 
   const focus = hovered ?? selected ?? (place ? visible[0] : undefined);
   const active = useMemo<[number, number] | null>(
-    () => (focus && hasPin(focus) ? [focus.longitude, focus.latitude] : null),
-    [focus],
+    () => (showPins && focus && hasPin(focus) ? [focus.longitude, focus.latitude] : null),
+    [focus, showPins],
   );
   const covered = selected !== null || showTypes;
   const loading = !saved && meetingsQuery.isFetching;
@@ -297,21 +308,25 @@ export function App() {
                 onChange={(next: Attendance) => { leaveSaved(); setAttendance(next); }}
                 options={[['in_person', 'In person'], ['online', 'Online'], ['all', 'All']]}
               />
+              {(saved || favoriteList.length > 0) && (
+                <button
+                  className={`button compact${saved ? ' on' : ''}`}
+                  aria-pressed={saved}
+                  aria-label="Saved meetings"
+                  title="Saved meetings"
+                  onClick={() => (saved ? leaveSaved() : showSaved())}
+                >
+                  <Heart size={16} fill={saved ? 'currentColor' : 'none'} aria-hidden />
+                </button>
+              )}
               <button
-                className={`button compact${saved ? ' on' : ''}`}
-                aria-pressed={saved}
-                onClick={() => (saved ? leaveSaved() : showSaved())}
-              >
-                <Heart size={14} fill={saved ? 'currentColor' : 'none'} aria-hidden /> Saved
-              </button>
-              <button
-                className={`button compact${types.length && !saved ? ' on' : ''}`}
+                className={`button compact${typeFilterCount && !saved ? ' on' : ''}`}
                 onClick={() => { leaveSaved(); setShowTypes(true); if (mobile) setSnap('full'); }}
               >
-                Types{types.length > 0 && ` (${types.length})`}
+                Types{typeFilterCount > 0 && ` (${typeFilterCount})`}
               </button>
             </div>
-            {!saved && (types.length > 0 || program === 'MA') && (
+            {!saved && (typeFilterCount > 0 || program === 'MA') && (
               <div className="chips">
                 {program === 'MA' && (
                   <button onClick={() => setProgram('AA')} aria-label="Remove filter Marijuana Anonymous">
@@ -322,9 +337,19 @@ export function App() {
                   <button
                     key={t}
                     aria-label={`Remove filter ${typeNames.get(t) ?? t}`}
-                    onClick={() => setTypesByProgram({ ...typesByProgram, [program]: types.filter((x) => x !== t) })}
+                    onClick={() => setTypeFilters(types.filter((x) => x !== t), excluded)}
                   >
                     {typeNames.get(t) ?? t} <X size={13} aria-hidden />
+                  </button>
+                ))}
+                {excluded.map((t) => (
+                  <button
+                    key={t}
+                    className="excluded"
+                    aria-label={`Stop excluding ${typeNames.get(t) ?? t}`}
+                    onClick={() => setTypeFilters(types, excluded.filter((x) => x !== t))}
+                  >
+                    Excluding {typeNames.get(t) ?? t} <X size={13} aria-hidden />
                   </button>
                 ))}
               </div>
@@ -370,7 +395,7 @@ export function App() {
               onHover={mobile ? () => {} : setHovered}
               from={location}
               now={now}
-              resetKey={[saved, day, place, text, attendance, types, program, ...(saved || !view ? [] : [view.center, view.zoom, loaded.length])].join('|')}
+              resetKey={[saved, day, place, text, attendance, types, excluded.join('-'), program, ...(saved || !view ? [] : [view.center, view.zoom, loaded.length])].join('|')}
             />
           ) : (
             <div className="empty">{renderEmpty()}</div>
@@ -383,9 +408,10 @@ export function App() {
             onProgram={(p) => { setProgram(p); setPlace(null); }}
             typeNames={typeNames}
             counts={typeCounts}
-            selected={types}
+            included={types}
+            excluded={excluded}
             resultCount={base.length}
-            onChange={(next) => { setTypesByProgram({ ...typesByProgram, [program]: next }); setPlace(null); }}
+            onChange={setTypeFilters}
             onClose={() => { setShowTypes(false); if (mobile) setSnap('half'); }}
           />
         )}
@@ -437,11 +463,11 @@ export function App() {
       <>
         <h2>No meetings match</h2>
         <p>Try another day, a wider area, or fewer filters.</p>
-        {(types.length > 0 || query || attendance !== 'all') && (
+        {(typeFilterCount > 0 || query || attendance !== 'all') && (
           <button
             className="button"
             onClick={() => {
-              setTypesByProgram({ ...typesByProgram, [program]: [] });
+              setTypeFilters([], []);
               setAttendance('all');
               setQuery('');
             }}
