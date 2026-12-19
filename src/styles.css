@@ -168,7 +168,7 @@ legend { padding: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--muted
 .type-option label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; min-height: var(--tap); cursor: pointer; }
 .type-option .icon-button { margin-left: 4px; }
 .type-option.excluded .type-name { color: var(--muted); text-decoration: line-through; }
-.type-option.excluded .count, .type-option.excluded .icon-button { color: var(--heart); }
+.type-option.excluded .count { color: var(--heart); }
 .inline-icon { vertical-align: -2px; }
 .type-option:hover { background: var(--hover); }
 .type-option input { position: absolute; opacity: 0; pointer-events: none; }
