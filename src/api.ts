@@ -101,7 +101,7 @@ export interface Place {
   id: string;
   name: string;
   detail: string;
-  /** Named in full, so it's safe to go there without asking. */
+  /** Named in full, so it's listed first. */
   exact: boolean;
 }
 
@@ -142,8 +142,6 @@ const nicknameFor = (query: string): string | undefined => {
   const key = query.trim().toLowerCase();
   return Object.hasOwn(NICKNAMES, key) ? NICKNAMES[key] : undefined;
 };
-
-export const isNickname = (query: string) => nicknameFor(query) !== undefined;
 
 /** Two letters match too much to be worth a search, unless they're a city's nickname. */
 export const isPlaceSearch = (query: string) => query.trim().length >= 3 || nicknameFor(query) !== undefined;
