@@ -1,22 +1,25 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, ChevronLeft, Heart, ListFilter, LoaderCircle, LocateFixed, MapPin, Search, X } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { fetchMeetings, fetchTypes, isPlaceSearch, lookUpIpLocation, searchPlaces, type Day, type Meeting, type Place, type Program } from './api';
+import { fetchMeetings, fetchTypes, isNickname, isPlaceSearch, lookUpIpLocation, searchPlaces, type Day, type Meeting, type Place, type Program } from './api';
 import { MeetingDetail } from './components/MeetingDetail';
 import { MeetingList } from './components/MeetingList';
 import { MeetingMap, type MapHandle, type View } from './components/MeetingMap';
 import { TypePanel } from './components/TypePanel';
 import { useDebounced, useMediaQuery, useNow, usePersistentState } from './lib/hooks';
 import {
-  cleanText, DAYS, filterMeetings, hasPin, inView, placeBbox, placeKey, snapBbox, toggleAttendance, toGeoJson, toSections, typeNameMap, type Attendance,
+  bboxAround, cleanText, DAYS, distanceMiles, filterMeetings, formatDistance, hasPin, inView, placeBbox, placeKey, snapBbox, toggleAttendance, toGeoJson, toSections, typeNameMap, type Attendance,
 } from './lib/meetings';
 
 /** Wider than this covers several states: too many meetings to be a useful list. */
 const MIN_ZOOM = 7;
-const START: Pick<View, 'center' | 'zoom'> = { center: [-96, 39], zoom: 3.4 };
+type MapPosition = Pick<View, 'center' | 'zoom'>;
+const START: MapPosition = { center: [-96, 39], zoom: 3.4 };
 const NO_MEETINGS: Meeting[] = [];
 const NO_TYPES = new Map<string, string>();
 
+/** How far pressing Enter searches from the middle of the map: 100 km. */
+const WIDE_MILES = 62.1;
 /** An IP address only places someone within a metro area, so show about that much. */
 const IP_ZOOM = 10;
 /** Arriving later than this would be a surprise jump rather than a starting point. */
@@ -28,7 +31,11 @@ type Snap = 'peek' | 'half' | 'full';
 const SNAPS: Snap[] = ['peek', 'half', 'full'];
 const sheetHeight = (snap: Snap) => ({ peek: 150, half: innerHeight * 0.5, full: innerHeight - 24 })[snap];
 
+const within = (meetings: Meeting[], from: MapPosition) =>
+  meetings.filter((m) => (distanceMiles(m, from.center) ?? 0) <= WIDE_MILES);
+
 export function App() {
+  const queryClient = useQueryClient();
   // Remembered between visits, on this device only.
   const [program, setProgram] = usePersistentState<Program>('mf.program', 'AA');
   const [typesByProgram, setTypesByProgram] = usePersistentState<Record<Program, string[]>>('mf.types', { AA: [], MA: [] });
@@ -63,16 +70,26 @@ export function App() {
 
   /* ---------- Data ---------- */
 
+  // Enter searches past the visible area, for as long as the search stays as it was.
+  const [wideSearch, setWideSearch] = useState<{ query: string; from: MapPosition } | null>(null);
+  const wide = !saved && wideSearch?.query === query ? wideSearch : null;
+  const wideOptions = (from: MapPosition) => ({
+    queryKey: ['wide', program, day, bboxAround(from.center, WIDE_MILES)],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      fetchMeetings(bboxAround(from.center, WIDE_MILES), program, day, signal),
+  });
   const closeEnough = view !== null && view.zoom >= MIN_ZOOM;
   const bbox = closeEnough ? snapBbox(view.bounds, view.zoom) : null;
   const meetingsQuery = useQuery({
     queryKey: ['meetings', program, day, bbox],
     queryFn: ({ signal }) => fetchMeetings(bbox!, program, day, signal),
-    enabled: bbox !== null,
+    enabled: bbox !== null && !wide,
     // While the map moves, keep showing what we have; never across programs or days.
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[1] === program && previousQuery.queryKey[2] === day ? keepPreviousData(previous) : undefined,
   });
+  const wideQuery = useQuery({ ...wideOptions(wideSearch?.from ?? START), enabled: wide !== null });
+  const listQuery = wide ? wideQuery : meetingsQuery;
   const typesQuery = useQuery({
     queryKey: ['types', program],
     queryFn: ({ signal }) => fetchTypes(program, signal),
@@ -80,11 +97,16 @@ export function App() {
   });
   const typeNames = useMemo(() => (typesQuery.data ? typeNameMap(typesQuery.data) : NO_TYPES), [typesQuery.data]);
 
-  const loaded = closeEnough ? (meetingsQuery.data?.meetings ?? NO_MEETINGS) : NO_MEETINGS;
+  const areaMeetings = closeEnough ? (meetingsQuery.data?.meetings ?? NO_MEETINGS) : NO_MEETINGS;
+  const wideMeetings = useMemo(
+    () => (wide && wideQuery.data ? within(wideQuery.data.meetings, wide.from) : NO_MEETINGS),
+    [wide, wideQuery.data],
+  );
+  const loaded = wide ? wideMeetings : areaMeetings;
   const text = useDeferredValue(query);
   const base = useMemo(
-    () => filterMeetings(view ? loaded.filter((m) => inView(m, view.bounds)) : loaded, { attendance, types, excluded, query: text }, typeNames),
-    [loaded, view, attendance, types, excluded, text, typeNames],
+    () => filterMeetings(view && !wide ? loaded.filter((m) => inView(m, view.bounds)) : loaded, { attendance, types, excluded, query: text }, typeNames),
+    [loaded, view, wide, attendance, types, excluded, text, typeNames],
   );
   const favoriteList = useMemo(() => Object.values(favorites), [favorites]);
   const pool = saved ? favoriteList : base;
@@ -156,9 +178,12 @@ export function App() {
   /* ---------- Place search ---------- */
 
   const placeText = useDebounced(query.trim(), 300);
+  const placesOptions = (text: string) => ({
+    queryKey: ['places', text],
+    queryFn: ({ signal }: { signal: AbortSignal }) => searchPlaces(text, closeEnough ? view.center : null, signal),
+  });
   const placesQuery = useQuery({
-    queryKey: ['places', placeText],
-    queryFn: ({ signal }) => searchPlaces(placeText, closeEnough ? view.center : null, signal),
+    ...placesOptions(placeText),
     enabled: !saved && isPlaceSearch(placeText),
   });
   const places = !saved && isPlaceSearch(query) ? (placesQuery.data ?? []) : [];
@@ -195,6 +220,42 @@ export function App() {
     map.current?.showPlace(target);
     if (mobile) setSnap('half');
     (document.activeElement as HTMLElement | null)?.blur();
+  }
+
+  /** Looks within 100 km and shows what it finds. If that's nothing, tries the search as a place. */
+  async function searchWider() {
+    const typed = query.trim();
+    if (!typed || !view) return;
+    leaveSaved();
+    clearPanels();
+    (document.activeElement as HTMLElement | null)?.blur();
+    if (mobile) setSnap('half');
+    const unchanged = () => latestQuery.current === query;
+    try {
+      if (closeEnough && !isNickname(typed)) {
+        const from = wide?.from ?? view;
+        setWideSearch({ query, from });
+        const { meetings } = await queryClient.fetchQuery(wideOptions(from));
+        const found = filterMeetings(within(meetings, from), { attendance, types, excluded, query }, typeNames);
+        if (!unchanged()) return;
+        if (found.length) {
+          map.current?.fit(found.filter(hasPin).map((m) => [m.longitude, m.latitude]));
+          return;
+        }
+      }
+      if (!isPlaceSearch(typed)) return;
+      const [first] = await queryClient.fetchQuery(placesOptions(typed));
+      if (first && unchanged()) goTo(first);
+    } catch {
+      // The list shows its own message when meetings can't be loaded.
+    }
+  }
+
+  /** Clearing a wider search also puts the map back where it was. */
+  function clearSearch() {
+    if (wide) map.current?.restore(wide.from);
+    setWideSearch(null);
+    setQuery('');
   }
 
   function clearPanels() {
@@ -271,7 +332,7 @@ export function App() {
     [focus, showPins],
   );
   const covered = selected !== null || showTypes;
-  const loading = !saved && meetingsQuery.isFetching;
+  const loading = !saved && listQuery.isFetching;
   const today = now.getDay();
 
   return (
@@ -296,7 +357,7 @@ export function App() {
                 role="search"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (base.length === 0 && places[0]) goTo(places[0]);
+                  void searchWider();
                 }}
               >
                 <Search size={17} aria-hidden />
@@ -305,16 +366,18 @@ export function App() {
                   onChange={(e) => {
                     leaveSaved();
                     setQuery(e.target.value);
+                    setWideSearch(null);
                     setPlace(null);
                   }}
                   onFocus={() => mobile && setSnap('full')}
                   placeholder="City, address, meeting"
                   aria-label="Search for a place or a meeting"
+                  enterKeyHint="search"
                   autoComplete="off"
                   spellCheck={false}
                 />
                 {query && (
-                  <button type="button" className="icon-button" aria-label="Clear search" onClick={() => setQuery('')}>
+                  <button type="button" className="icon-button" aria-label="Clear search" onClick={clearSearch}>
                     <X size={16} aria-hidden />
                   </button>
                 )}
@@ -427,10 +490,10 @@ export function App() {
               <strong>{cleanText(visible[0]?.location) || visible[0]?.formatted_address}</strong>
             </div>
           ) : (
-            !saved && closeEnough && meetingsQuery.data && (
+            !saved && (closeEnough || wide) && listQuery.data && (
               <p className="summary" role="status">
-                {visible.length.toLocaleString()} {visible.length === 1 ? 'meeting' : 'meetings'} in this area
-                {meetingsQuery.data.truncated && '. Zoom in to see them all.'}
+                {visible.length.toLocaleString()} {visible.length === 1 ? 'meeting' : 'meetings'} {wide ? `within ${formatDistance(WIDE_MILES)}` : 'in this area'}
+                {listQuery.data.truncated && (wide ? '. Pick one day to see them all.' : '. Zoom in to see them all.')}
               </p>
             )
           )}
@@ -447,7 +510,7 @@ export function App() {
               onHover={mobile ? () => {} : setHovered}
               from={location}
               now={now}
-              resetKey={[saved, day, place, text, attendance, types, excluded.join('-'), program, ...(saved || !view ? [] : [view.center, view.zoom, loaded.length])].join('|')}
+              resetKey={[saved, day, place, text, attendance, types, excluded.join('-'), program, wide !== null, ...(saved || wide || !view ? [] : [view.center, view.zoom, loaded.length])].join('|')}
             />
           ) : (
             <div className="empty">{renderEmpty()}</div>
@@ -495,7 +558,7 @@ export function App() {
         </>
       );
     }
-    if (!closeEnough) {
+    if (!closeEnough && !wide) {
       return (
         <>
           <MapPin size={26} aria-hidden />
@@ -504,12 +567,12 @@ export function App() {
         </>
       );
     }
-    if (meetingsQuery.isError) {
+    if (listQuery.isError) {
       return (
         <>
           <h2>Meetings couldn’t be loaded</h2>
           <p>The meeting service didn’t respond. Check your connection and try again.</p>
-          <button className="button" onClick={() => meetingsQuery.refetch()}>Try again</button>
+          <button className="button" onClick={() => listQuery.refetch()}>Try again</button>
         </>
       );
     }
@@ -518,13 +581,16 @@ export function App() {
       <>
         <h2>No meetings match</h2>
         <p>Try another day, a wider area, or fewer filters.</p>
+        {query.trim() && !wide && (
+          <button className="button" onClick={() => void searchWider()}>Search within {formatDistance(WIDE_MILES)}</button>
+        )}
         {(typeFilterCount > 0 || query || attendance !== 'all') && (
           <button
             className="button"
             onClick={() => {
               setTypeFilters([], []);
               setAttendance('all');
-              setQuery('');
+              clearSearch();
             }}
           >
             Clear filters
