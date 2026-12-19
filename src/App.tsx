@@ -320,11 +320,11 @@ export function App() {
                 <button
                   className={`button compact${saved ? ' on' : ''}`}
                   aria-pressed={saved}
-                  aria-label="Saved meetings"
+                  aria-label={`Saved meetings, ${favoriteList.length}`}
                   title="Saved meetings"
                   onClick={() => (saved ? leaveSaved() : showSaved())}
                 >
-                  <Heart size={18} fill={saved ? 'currentColor' : 'none'} aria-hidden />
+                  <Heart size={18} fill={saved ? 'currentColor' : 'none'} aria-hidden /> {favoriteList.length}
                 </button>
               )}
               <button
