@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isPlaceSearch, mergePlaces, parseIpLocation, type Meeting, type Place } from '../api';
+import { pickLocale, typeName } from './i18n';
 import { assumeEnglish, bboxAround, clockIn, filterMeetings, inView, listedTypes, meetingStatus, nextMeeting, safeUrl, snapBbox, toggleAttendance, toGeoJson, toSections, typeNameMap } from './meetings';
 
 const make = (m: Partial<Meeting>): Meeting => ({
@@ -67,7 +68,7 @@ describe('time', () => {
   });
   it('puts finished meetings last', () => {
     const sections = toSections([make({ id: 1 }), make({ id: 2, time: '20:00:00' })], 6, now);
-    expect(sections.map((s) => [s.title, s.meetings[0].id])).toEqual([['Today', 2], ['Earlier today', 1]]);
+    expect(sections.map((s) => [s.kind, s.meetings[0].id])).toEqual([['today', 2], ['past', 1]]);
   });
 });
 
@@ -144,4 +145,17 @@ it('boxes in everything within a distance', () => {
   expect([south, north]).toEqual([36.5, 38.5]);
   expect(east + 122).toBeCloseTo(1.26, 1);
   expect(west + 122).toBeCloseTo(-1.26, 1);
+});
+
+it('picks the first preferred language it has', () => {
+  expect(pickLocale(['es-MX', 'en-US'])).toEqual({ lang: 'es', locale: 'es-MX' });
+  expect(pickLocale(['de-DE', 'fr-CA', 'en'])).toEqual({ lang: 'fr', locale: 'fr-CA' });
+  expect(pickLocale(['ja'])).toEqual({ lang: 'en', locale: 'en' });
+  expect(pickLocale([]).lang).toBe('en');
+});
+
+it('translates type names, leaving unknown ones alone', () => {
+  expect(typeName('Women', 'es')).toBe('Mujeres');
+  expect(typeName('Big Book', 'fr')).toBe('Gros Livre');
+  expect(typeName('Grapevine', 'es')).toBe('Grapevine');
 });

@@ -1,5 +1,6 @@
 import type { FeatureCollection, Point } from 'geojson';
 import type { Bbox, Day, Meeting, MeetingType } from '../api';
+import { lang, languageName, locale as uiLocale, msg, typeName } from './i18n';
 
 export type Attendance = 'all' | 'in_person' | 'online';
 
@@ -22,7 +23,8 @@ export interface Filters {
   query: string;
 }
 
-export const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+/** For reading the clock. People see dayNames instead. */
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /* ---------- Area ---------- */
 
@@ -108,7 +110,9 @@ export function distanceMiles(m: Meeting, from: [lng: number, lat: number]): num
 export function formatDistance(miles: number, locale = navigator.language): string {
   const usesMiles = /-(US|GB|LR|MM)\b/i.test(locale);
   const value = usesMiles ? miles : miles * 1.60934;
-  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${usesMiles ? 'mi' : 'km'}`;
+  const digits = value < 10 ? 1 : 0;
+  const number = value.toLocaleString(uiLocale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return `${number} ${usesMiles ? 'mi' : 'km'}`;
 }
 
 /* ---------- Filtering ---------- */
@@ -160,7 +164,7 @@ const FEATURES = new Set(['AL', 'AL-AN', 'ASL', 'BA', 'CCAP', 'CF', 'FF', 'OUT',
 /** Already expressed by the attendance filter, or not something to search for. */
 const HIDDEN = new Set(['ONL', 'TC', 'PHN']);
 
-export const TYPE_GROUPS = ['Communities', 'Format', 'Features', 'Language'] as const;
+export const TYPE_GROUPS = ['communities', 'format', 'features', 'language'] as const;
 export type TypeGroup = (typeof TYPE_GROUPS)[number];
 
 /** Types worth a line in the list. English alone goes without saying. */
@@ -171,31 +175,31 @@ export function listedTypes(m: Meeting): string[] {
 
 /** Curated types only: feeds also contribute unexplained codes like "TPC" or "PRMS". */
 export function typeNameMap(types: MeetingType[]): Map<string, string> {
-  const languages = new Intl.DisplayNames(['en'], { type: 'language' });
   const names = new Map<string, string>();
   for (const { code, name } of types) {
     if (HIDDEN.has(code)) continue;
-    if (name !== code || code === 'LGBTQ' || code === 'LGBTQI+') names.set(code, name);
-    else if (isLanguage(code)) names.set(code, languages.of(ISO_LANGUAGES[code]) ?? name);
+    if (isLanguage(code) && (name === code || lang !== 'en')) names.set(code, languageName(ISO_LANGUAGES[code]));
+    else if (name !== code || code === 'LGBTQ' || code === 'LGBTQI+') names.set(code, typeName(name));
   }
   return names;
 }
 
 export function typeGroup(code: string): TypeGroup {
-  if (COMMUNITIES.has(code)) return 'Communities';
-  if (FEATURES.has(code)) return 'Features';
-  if (isLanguage(code)) return 'Language';
-  return 'Format';
+  if (COMMUNITIES.has(code)) return 'communities';
+  if (FEATURES.has(code)) return 'features';
+  if (isLanguage(code)) return 'language';
+  return 'format';
 }
 
 /* ---------- Time ---------- */
 
 const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
-export function formatTime(time: string | null, locale?: string): string {
-  if (!time) return 'Time varies';
+export function formatTime(time: string | null, locale = uiLocale): string {
+  if (!time) return msg.timeVaries;
   const date = new Date(2000, 0, 1, Number(time.slice(0, 2)), Number(time.slice(3, 5)));
-  return date.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
+  // Spanish spaces out "p. m.", too wide for the list.
+  return date.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' }).replace(/([ap])\.\s?m\./, '$1.m.');
 }
 
 const clocks = new Map<string, Intl.DateTimeFormat>();
@@ -233,7 +237,9 @@ export function meetingStatus(m: Meeting, now: Date): Status {
 }
 
 export interface Section {
-  title: string;
+  kind: 'today' | 'tomorrow' | 'later' | 'past' | 'unscheduled';
+  /** Only for a day: 0 is Sunday. */
+  day?: number;
   meetings: Meeting[];
 }
 
@@ -252,10 +258,10 @@ export function toSections(meetings: Meeting[], day: Day, now: Date): Section[] 
     (a.time ?? '99').localeCompare(b.time ?? '99') || a.name.localeCompare(b.name);
   return DAYS.map((_, i): Section => {
     const index = (today + i) % 7;
-    return { title: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : DAYS[index], meetings: days[index] };
+    return { kind: i === 0 ? 'today' : i === 1 ? 'tomorrow' : 'later', day: index, meetings: days[index] };
   })
-    .concat({ title: 'Earlier today', meetings: past }, { title: 'By appointment', meetings: unscheduled })
-    .filter((s) => s.meetings.length && (day === 'any' || s.title !== 'By appointment'))
+    .concat({ kind: 'past', meetings: past }, { kind: 'unscheduled', meetings: unscheduled })
+    .filter((s) => s.meetings.length && (day === 'any' || s.kind !== 'unscheduled'))
     .map((s) => ({ ...s, meetings: s.meetings.sort(byTime) }));
 }
 
@@ -264,9 +270,9 @@ const GRACE_MINUTES = 10;
 
 /** The first meeting that hasn't started yet, or started within the grace period. */
 export function nextMeeting(sections: Section[], now: Date): Meeting | undefined {
-  for (const { title, meetings } of sections) {
-    if (title === 'Earlier today') continue;
-    if (title !== 'Today') return meetings[0];
+  for (const { kind, meetings } of sections) {
+    if (kind === 'past') continue;
+    if (kind !== 'today') return meetings[0];
     const next = meetings.find((m) => !m.time || toMinutes(m.time) >= clockIn(m.timezone, now).minutes - GRACE_MINUTES);
     if (next) return next;
   }

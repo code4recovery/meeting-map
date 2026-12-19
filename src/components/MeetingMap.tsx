@@ -12,6 +12,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import type { FeatureCollection, Point } from 'geojson';
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import type { Bbox, Place } from '../api';
+import { msg } from '../lib/i18n';
 
 setWorkerUrl(workerUrl);
 
@@ -165,6 +166,12 @@ export function MeetingMap(props: Props) {
       dragRotate: false,
       pitchWithRotate: false,
       minZoom: 2,
+      locale: {
+        'NavigationControl.ZoomIn': msg.zoomIn,
+        'NavigationControl.ZoomOut': msg.zoomOut,
+        'AttributionControl.ToggleAttribution': msg.mapCredits,
+        'Map.Title': msg.map,
+      },
     });
     mapRef.current = map;
     map.touchZoomRotate.disableRotation();
@@ -221,7 +228,7 @@ export function MeetingMap(props: Props) {
     if (!mapRef.current || !me) return;
     const element = document.createElement('div');
     element.className = 'me-dot';
-    element.setAttribute('aria-label', 'Your location');
+    element.setAttribute('aria-label', msg.yourLocation);
     const marker = new Marker({ element }).setLngLat(me).addTo(mapRef.current);
     return () => void marker.remove();
   }, [me]);
@@ -268,7 +275,7 @@ export function MeetingMap(props: Props) {
     };
   }, []);
 
-  return <div ref={container} className="map" role="region" aria-label="Map of meetings" />;
+  return <div ref={container} className="map" role="region" aria-label={msg.map} />;
 }
 
 function reportView(map: MapLibre, { onView, coveredHeight }: Props) {

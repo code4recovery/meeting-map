@@ -1,11 +1,15 @@
 /** Clients for the C4R Aggregator (https://aggregator.pjbuilds.dev), Photon place search and GeoJS IP lookup. */
 
+import { lang } from './lib/i18n';
 import { assumeEnglish } from './lib/meetings';
 
 export const API_URL = import.meta.env?.VITE_API_URL ?? 'https://aggregator.pjbuilds.dev/api/v1';
 const PHOTON_URL = 'https://photon.komoot.io/api/';
 
 const GEOJS_URL = 'https://get.geojs.io/v1/ip/geo.json';
+
+/** Photon has no Spanish, and refuses languages it doesn't have. */
+const PHOTON_LANGUAGE = lang === 'fr' ? 'fr' : 'en';
 
 const PAGE_SIZE = 2000;
 /** Stop after this many pages so a dense, zoomed-out area can't run away. */
@@ -121,9 +125,12 @@ interface PhotonFeature {
   };
 }
 
-/** Short names the place search doesn't know. */
+/** Nicknames and Spanish names the place search doesn't know. */
 const NICKNAMES: Record<string, string> = {
   atl: 'Atlanta, Georgia',
+  filadelfia: 'Philadelphia, Pennsylvania',
+  'nueva orleans': 'New Orleans, Louisiana',
+  'nueva york': 'New York, New York',
   dc: 'Washington, District of Columbia',
   la: 'Los Angeles, California',
   nola: 'New Orleans, Louisiana',
@@ -155,7 +162,7 @@ export async function searchPlaces(
   signal?: AbortSignal,
 ): Promise<Place[]> {
   const query = nicknameFor(typed) ?? typed;
-  const params = new URLSearchParams({ q: query, limit: '8', lang: 'en' });
+  const params = new URLSearchParams({ q: query, limit: '8', lang: PHOTON_LANGUAGE });
   if (near) {
     // Rounded: enough to prefer nearby results without sharing an exact position.
     params.set('lon', near[0].toFixed(0));

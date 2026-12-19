@@ -2,6 +2,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { Heart, Video } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
 import type { Meeting } from '../api';
+import { dayNames, formatNumber, msg } from '../lib/i18n';
 import { cleanText, distanceMiles, formatDistance, formatTime, isOnlineOnly, listedTypes, meetingStatus, nextMeeting, type Section, type Status } from '../lib/meetings';
 
 interface Props {
@@ -20,12 +21,22 @@ interface Props {
 
 type Item = { kind: 'header'; title: string; count: number } | { kind: 'meeting'; meeting: Meeting };
 
+function sectionTitle({ kind, day }: Section): string {
+  switch (kind) {
+    case 'today': return msg.today;
+    case 'tomorrow': return msg.tomorrow;
+    case 'past': return msg.earlierToday;
+    case 'unscheduled': return msg.byAppointment;
+    case 'later': return dayNames[day!];
+  }
+}
+
 export function MeetingList({ sections, resetKey, ...row }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const items = useMemo(
     () =>
       sections.flatMap((s): Item[] => [
-        { kind: 'header', title: s.title, count: s.meetings.length },
+        { kind: 'header', title: sectionTitle(s), count: s.meetings.length },
         ...s.meetings.map((meeting): Item => ({ kind: 'meeting', meeting })),
       ]),
     [sections],
@@ -66,7 +77,7 @@ export function MeetingList({ sections, resetKey, ...row }: Props) {
             >
               {item.kind === 'header' ? (
                 <h2 className="section-title">
-                  {item.title} <span>{item.count.toLocaleString()}</span>
+                  {item.title} <span>{formatNumber(item.count)}</span>
                 </h2>
               ) : (
                 <Row meeting={item.meeting} {...row} />
@@ -84,7 +95,7 @@ function Row({
 }: Omit<Props, 'sections' | 'resetKey'> & { meeting: Meeting }) {
   const miles = from && distanceMiles(m, from);
   const types = listedTypes(m).flatMap((t) => typeNames.get(t) ?? []);
-  const where = isOnlineOnly(m) ? 'Online' : shortPlace(cleanText(m.location), m.formatted_address ?? '');
+  const where = isOnlineOnly(m) ? msg.online : shortPlace(cleanText(m.location), m.formatted_address ?? '');
   return (
     <div
       className={`row${m.id === selectedId ? ' selected' : ''}`}
@@ -104,7 +115,7 @@ function Row({
           </span>
           <span className="row-meta row-types">
             {m.attendance_option === 'hybrid' && !isOnlineOnly(m) && (
-              <span className="hybrid"><Video size={12} aria-hidden /> Also online{types.length > 0 && ' · '}</span>
+              <span className="hybrid"><Video size={12} aria-hidden /> {msg.alsoOnline}{types.length > 0 && ' · '}</span>
             )}
             {types.join(', ')}
           </span>
@@ -126,7 +137,7 @@ export function StatusLabel({ status }: { status: Status }) {
   if (!status || status.kind === 'past') return null;
   return (
     <span className={`status ${status.kind}`}>
-      {status.kind === 'now' ? 'In progress' : `In ${status.minutes} min`}
+      {status.kind === 'now' ? msg.inProgress : msg.inMinutes(status.minutes)}
     </span>
   );
 }
@@ -136,8 +147,8 @@ export function FavoriteButton({ active, name, onClick }: { active: boolean; nam
     <button
       className={`icon-button favorite${active ? ' on' : ''}`}
       aria-pressed={active}
-      aria-label={`Save ${name}`}
-      title={active ? 'Remove from saved' : 'Save meeting'}
+      aria-label={msg.save(name)}
+      title={active ? msg.unsaveMeeting : msg.saveMeeting}
       onClick={onClick}
     >
       <Heart size={18} fill={active ? 'currentColor' : 'none'} aria-hidden />

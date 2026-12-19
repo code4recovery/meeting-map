@@ -22,6 +22,8 @@ deploys with `npx wrangler deploy`.
 
 - `src/api.ts`: aggregator and place-search clients. Set `VITE_API_URL` to use another aggregator.
 - `src/lib/meetings.ts`: filtering, sorting, time zones and meeting types. No React, covered by tests.
+- `src/lib/i18n.ts`: all interface text in English, Spanish and French, plus meeting type names. The type checker
+  flags missing translations, except for type names, which fall back to English.
 - `src/components/MeetingMap.tsx`: MapLibre map and its light and dark colors.
 - `src/App.tsx`: state and layout.
 
