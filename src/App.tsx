@@ -182,6 +182,8 @@ export function App() {
   const placesOptions = (text: string) => ({
     queryKey: ['places', text],
     queryFn: ({ signal }: { signal: AbortSignal }) => searchPlaces(text, closeEnough ? view.center : null, signal),
+    // Photon is a shared free service that blocks heavy use, so don't press it when it's struggling.
+    retry: false,
   });
   const placesQuery = useQuery({
     ...placesOptions(placeText),

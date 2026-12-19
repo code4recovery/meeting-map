@@ -15,8 +15,7 @@ There is no backend. `dist/` can be hosted anywhere static.
 
 Branch from `main` and open a pull request. CI runs the tests, type-check and build.
 
-The site is a static Cloudflare Worker, configured in `wrangler.jsonc`. Cloudflare builds it with `npm run build` and
-deploys with `npx wrangler deploy`.
+The site is hosted on Cloudflare Pages, which builds `main` and every pull request with `npm run build` and serves `dist`.
 
 ## How it works
 
