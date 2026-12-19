@@ -125,6 +125,19 @@ const ISO_LANGUAGES: Record<string, string> = {
   ML: 'ml', MT: 'mt', NE: 'ne', NL: 'nl', NO: 'no', PL: 'pl', POL: 'pl', POR: 'pt', PT: 'pt', PUN: 'pa',
   RUS: 'ru', S: 'es', SK: 'sk', SL: 'sl', SV: 'sv', TH: 'th', TL: 'tl', TUR: 'tr', UK: 'uk',
 };
+export const ENGLISH = 'EN';
+
+const isLanguage = (code: string) => Object.hasOwn(ISO_LANGUAGES, code);
+
+/**
+ * Feeds rarely say a meeting is in English, only when it isn't. Sign language
+ * (ASL) is an access feature here: it doesn't say what's spoken.
+ */
+export function assumeEnglish(m: Meeting): Meeting {
+  const types = m.types ?? [];
+  return types.some(isLanguage) ? m : { ...m, types: [...types, ENGLISH] };
+}
+
 const PEOPLE = new Set(['A', 'BE', 'BI', 'G', 'L', 'LGBTQ', 'LGBTQI+', 'M', 'N', 'NB', 'NDG', 'P', 'POC', 'SEN', 'T', 'W', 'Y', 'DD']);
 const ACCESS = new Set(['AL', 'AL-AN', 'ASL', 'BA', 'CCAP', 'CF', 'FF', 'OUT', 'SM', 'X', 'XB', 'DB', 'POA']);
 /** Already expressed by the attendance filter, or not something to search for. */
@@ -133,6 +146,12 @@ const HIDDEN = new Set(['ONL', 'TC', 'PHN']);
 export const TYPE_GROUPS = ['Who it’s for', 'Format', 'Access and amenities', 'Language'] as const;
 export type TypeGroup = (typeof TYPE_GROUPS)[number];
 
+/** Types worth a line in the list. English alone goes without saying. */
+export function listedTypes(m: Meeting): string[] {
+  const types = m.types ?? [];
+  return types.filter(isLanguage).length > 1 ? types : types.filter((t) => t !== ENGLISH);
+}
+
 /** Curated types only: feeds also contribute unexplained codes like "TPC" or "PRMS". */
 export function typeNameMap(types: MeetingType[]): Map<string, string> {
   const languages = new Intl.DisplayNames(['en'], { type: 'language' });
@@ -140,7 +159,7 @@ export function typeNameMap(types: MeetingType[]): Map<string, string> {
   for (const { code, name } of types) {
     if (HIDDEN.has(code)) continue;
     if (name !== code || code === 'LGBTQ' || code === 'LGBTQI+') names.set(code, name);
-    else if (Object.hasOwn(ISO_LANGUAGES, code)) names.set(code, languages.of(ISO_LANGUAGES[code]) ?? name);
+    else if (isLanguage(code)) names.set(code, languages.of(ISO_LANGUAGES[code]) ?? name);
   }
   return names;
 }
@@ -148,7 +167,7 @@ export function typeNameMap(types: MeetingType[]): Map<string, string> {
 export function typeGroup(code: string): TypeGroup {
   if (PEOPLE.has(code)) return 'Who it’s for';
   if (ACCESS.has(code)) return 'Access and amenities';
-  if (Object.hasOwn(ISO_LANGUAGES, code)) return 'Language';
+  if (isLanguage(code)) return 'Language';
   return 'Format';
 }
 

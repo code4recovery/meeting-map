@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseIpLocation, type Meeting } from '../api';
-import { clockIn, filterMeetings, inView, meetingStatus, nextMeeting, safeUrl, snapBbox, toggleAttendance, toGeoJson, toSections, typeNameMap } from './meetings';
+import { assumeEnglish, clockIn, filterMeetings, inView, listedTypes, meetingStatus, nextMeeting, safeUrl, snapBbox, toggleAttendance, toGeoJson, toSections, typeNameMap } from './meetings';
 
 const make = (m: Partial<Meeting>): Meeting => ({
   id: 1, name: 'Test', slug: 'test', day: 6, time: '12:00:00', attendance_option: 'in_person',
@@ -112,4 +112,15 @@ it('toggles attendance without ever leaving both off', () => {
   expect(toggleAttendance('all', 'online', true)).toBe('in_person');
   expect(toggleAttendance('in_person', 'in_person', true)).toBe('online');
   expect(toggleAttendance('all', 'online', false)).toBe('all'); // coming back from Saved
+});
+
+it('counts meetings with no spoken language listed as English', () => {
+  const types = (...t: string[]) => assumeEnglish(make({ types: t })).types;
+  expect(types('O')).toEqual(['O', 'EN']);
+  expect(types('ASL')).toEqual(['ASL', 'EN']);
+  expect(types('O', 'S')).toEqual(['O', 'S']);
+  expect(types('EN')).toEqual(['EN']);
+  expect(assumeEnglish(make({})).types).toEqual(['EN']);
+  expect(listedTypes(make({ types: ['O', 'EN'] }))).toEqual(['O']);
+  expect(listedTypes(make({ types: ['EN', 'S'] }))).toEqual(['EN', 'S']);
 });

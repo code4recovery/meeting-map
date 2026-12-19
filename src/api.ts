@@ -1,5 +1,7 @@
 /** Clients for the C4R Aggregator (https://aggregator.pjbuilds.dev), Photon place search and GeoJS IP lookup. */
 
+import { assumeEnglish } from './lib/meetings';
+
 export const API_URL = import.meta.env?.VITE_API_URL ?? 'https://aggregator.pjbuilds.dev/api/v1';
 const PHOTON_URL = 'https://photon.komoot.io/api/';
 
@@ -83,7 +85,7 @@ export async function fetchMeetings(
       `${API_URL}/meetings?${params}`,
       signal,
     );
-    meetings.push(...body.data.filter((m) => m.attendance_option !== 'inactive'));
+    meetings.push(...body.data.filter((m) => m.attendance_option !== 'inactive').map(assumeEnglish));
     cursor = body.meta.next_cursor;
     if (!cursor) break;
   }
