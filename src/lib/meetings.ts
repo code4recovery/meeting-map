@@ -5,7 +5,10 @@ export type Attendance = 'all' | 'in_person' | 'online';
 
 export interface Filters {
   attendance: Attendance;
+  /** A meeting must have all of these. */
   types: string[];
+  /** A meeting must have none of these. */
+  excluded: string[];
   query: string;
 }
 
@@ -25,7 +28,11 @@ export function snapBbox([south, west, north, east]: Bbox, zoom: number): Bbox {
   return [down(south, -90), down(west, -180), up(north, 90), up(east, 180)];
 }
 
-export const isOnlineOnly = (m: Meeting) => m.attendance_option === 'online';
+/** Some feeds label online meetings "hybrid" and give "Online Meeting" in a city as the place. */
+const ONLINE_LOCATION = /^\s*(online|virtual|zoom)(\s+(only|meetings?))?\s*$/i;
+
+export const isOnlineOnly = (m: Meeting) =>
+  m.attendance_option === 'online' || (m.attendance_option === 'hybrid' && ONLINE_LOCATION.test(m.location ?? ''));
 
 /** Online-only and approximate meetings are geocoded to a city center, so a pin would mislead. */
 export function hasPin(m: Meeting): m is Meeting & { latitude: number; longitude: number } {
@@ -82,7 +89,7 @@ const normalize = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '
 
 export function filterMeetings(
   meetings: Meeting[],
-  { attendance, types, query }: Filters,
+  { attendance, types, excluded, query }: Filters,
   typeNames: Map<string, string>,
 ): Meeting[] {
   const words = normalize(query).split(/\s+/).filter(Boolean);
@@ -90,6 +97,7 @@ export function filterMeetings(
     if (attendance === 'in_person' && isOnlineOnly(m)) return false;
     if (attendance === 'online' && m.attendance_option === 'in_person') return false;
     if (!types.every((t) => m.types?.includes(t))) return false;
+    if (excluded.some((t) => m.types?.includes(t))) return false;
     if (!words.length) return true;
     const text = normalize(
       [m.name, m.group, m.location, m.formatted_address, ...(m.types ?? []).map((t) => typeNames.get(t))].join(' '),

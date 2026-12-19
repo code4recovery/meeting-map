@@ -7,7 +7,7 @@ const make = (m: Partial<Meeting>): Meeting => ({
   latitude: 40.7, longitude: -74, timezone: 'America/New_York', ...m,
 });
 const names = new Map([['O', 'Open'], ['W', 'Women']]);
-const filters = { attendance: 'all', types: [], query: '' } as const;
+const filters = { attendance: 'all', types: [], excluded: [], query: '' } as const;
 // Saturday 13:30 in New York
 const now = new Date('2026-12-19T18:30:00Z');
 
@@ -17,11 +17,21 @@ describe('filterMeetings', () => {
     make({ id: 2, types: ['O'], attendance_option: 'online' }),
     make({ id: 3, attendance_option: 'hybrid' }),
   ];
-  const ids = (f: object) => filterMeetings(list, { ...filters, types: [], ...f }, names).map((m) => m.id);
+  const ids = (f: object) => filterMeetings(list, { ...filters, types: [], excluded: [], ...f }, names).map((m) => m.id);
 
   it('requires every selected type', () => {
     expect(ids({ types: ['O'] })).toEqual([1, 2]);
     expect(ids({ types: ['O', 'W'] })).toEqual([1]);
+  });
+  it('leaves out meetings with any excluded type', () => {
+    expect(ids({ excluded: ['W'] })).toEqual([2, 3]);
+    expect(ids({ types: ['O'], excluded: ['W'] })).toEqual([2]);
+  });
+  it('treats a "hybrid" meeting held at "Online Meeting" as online', () => {
+    const online = make({ attendance_option: 'hybrid', location: 'Online Meeting' });
+    expect(filterMeetings([online], { ...filters, types: [], excluded: [], attendance: 'in_person' }, names)).toEqual([]);
+    expect(toGeoJson([online]).features).toEqual([]);
+    expect(toGeoJson([make({ attendance_option: 'hybrid', location: 'Online Banking Hall' })]).features).toHaveLength(1);
   });
   it('counts hybrid meetings as both in person and online', () => {
     expect(ids({ attendance: 'in_person' })).toEqual([1, 3]);

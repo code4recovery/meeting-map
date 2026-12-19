@@ -87,6 +87,8 @@ h1:focus { outline: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips button { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 10px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 500; }
 
+.chips .excluded { background: var(--fill); color: var(--text); }
+
 .places { margin: 0 8px 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .places button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 10px; border-radius: 9px; text-align: left; }
 .places button:hover { background: var(--hover); }
@@ -147,7 +149,12 @@ article section h2 { margin-bottom: 4px; font-size: 13px; font-weight: 600; colo
 .small { margin-top: 12px; font-size: 13px; }
 fieldset { margin-top: 20px; }
 legend { padding: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
-.type-option { display: flex; align-items: center; gap: 11px; min-height: 38px; margin: 0 -8px; padding: 0 8px; border-radius: 8px; cursor: pointer; }
+.type-option { display: flex; align-items: center; margin: 0 -8px; padding-left: 8px; border-radius: 8px; }
+.type-option label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; min-height: 38px; cursor: pointer; }
+.type-option .icon-button { margin-left: 4px; }
+.type-option.excluded .type-name { color: var(--muted); text-decoration: line-through; }
+.type-option.excluded .count, .type-option.excluded .icon-button { color: var(--heart); }
+.inline-icon { vertical-align: -2px; }
 .type-option:hover { background: var(--hover); }
 .type-option input { position: absolute; opacity: 0; pointer-events: none; }
 .type-option .box { display: grid; place-items: center; width: 20px; height: 20px; border: 1.5px solid var(--muted); border-radius: 6px; color: transparent; }
