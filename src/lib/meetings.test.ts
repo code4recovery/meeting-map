@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseIpLocation, type Meeting } from '../api';
-import { clockIn, filterMeetings, inView, meetingStatus, safeUrl, snapBbox, toGeoJson, toSections, typeNameMap } from './meetings';
+import { clockIn, filterMeetings, inView, meetingStatus, nextMeeting, safeUrl, snapBbox, toGeoJson, toSections, typeNameMap } from './meetings';
 
 const make = (m: Partial<Meeting>): Meeting => ({
   id: 1, name: 'Test', slug: 'test', day: 6, time: '12:00:00', attendance_option: 'in_person',
@@ -44,6 +44,16 @@ describe('time', () => {
     expect(meetingStatus(make({ time: '14:00:00' }), now)).toEqual({ kind: 'soon', minutes: 30 });
     expect(meetingStatus(make({ time: '13:00:00', end_time: '00:30:00' }), now)).toEqual({ kind: 'now' });
     expect(meetingStatus(make({ day: 0 }), now)).toBeNull();
+  });
+  it('finds the next meeting, allowing for being 10 minutes late', () => {
+    const running = make({ id: 1, time: '13:00:00', end_time: '14:30:00' });
+    const justStarted = make({ id: 2, time: '13:20:00' });
+    const later = make({ id: 3, time: '13:30:00' });
+    const next = (list: Meeting[], day: 6 | 'any' = 6) => nextMeeting(toSections(list, day, now), now)?.id;
+    expect(next([running, justStarted, later])).toBe(2);
+    expect(next([running, later])).toBe(3);
+    expect(next([running])).toBeUndefined();
+    expect(next([running, make({ id: 4, day: 0 })], 'any')).toBe(4);
   });
   it('puts finished meetings last', () => {
     const sections = toSections([make({ id: 1 }), make({ id: 2, time: '20:00:00' })], 6, now);

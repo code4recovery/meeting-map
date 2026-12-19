@@ -1,6 +1,7 @@
 interface Props<T extends string> {
   label: string;
-  value: T;
+  /** Null when none applies right now. */
+  value: T | null;
   options: [T, string][];
   onChange(value: T): void;
 }
