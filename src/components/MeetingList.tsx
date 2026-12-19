@@ -1,0 +1,140 @@
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { Heart, Video } from 'lucide-react';
+import { useEffect, useMemo, useRef } from 'react';
+import type { Meeting } from '../api';
+import { cleanText, distanceMiles, formatDistance, formatTime, isOnlineOnly, meetingStatus, type Section, type Status } from '../lib/meetings';
+
+interface Props {
+  sections: Section[];
+  typeNames: Map<string, string>;
+  selectedId: number | null;
+  isFavorite(id: number): boolean;
+  onToggleFavorite(meeting: Meeting): void;
+  onSelect(meeting: Meeting): void;
+  onHover(meeting: Meeting | null): void;
+  from: [number, number] | null;
+  now: Date;
+  /** Changing this scrolls the list back to the top. */
+  resetKey: string;
+}
+
+type Item = { kind: 'header'; title: string; count: number } | { kind: 'meeting'; meeting: Meeting };
+
+export function MeetingList({ sections, resetKey, ...row }: Props) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const items = useMemo(
+    () =>
+      sections.flatMap((s): Item[] => [
+        { kind: 'header', title: s.title, count: s.meetings.length },
+        ...s.meetings.map((meeting): Item => ({ kind: 'meeting', meeting })),
+      ]),
+    [sections],
+  );
+  const virtualizer = useVirtualizer({
+    count: items.length,
+    getScrollElement: () => scroller.current,
+    estimateSize: (i) => (items[i].kind === 'header' ? 38 : 84),
+    getItemKey: (i) => {
+      const item = items[i];
+      return item.kind === 'header' ? item.title : item.meeting.id;
+    },
+    overscan: 8,
+  });
+
+  useEffect(() => {
+    scroller.current?.scrollTo({ top: 0 });
+  }, [resetKey]);
+
+  return (
+    <div className="list" ref={scroller}>
+      <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
+        {virtualizer.getVirtualItems().map(({ index, key, start }) => {
+          const item = items[index];
+          return (
+            <div
+              key={key}
+              ref={virtualizer.measureElement}
+              data-index={index}
+              className="list-item"
+              style={{ transform: `translateY(${start}px)` }}
+            >
+              {item.kind === 'header' ? (
+                <h2 className="section-title">
+                  {item.title} <span>{item.count.toLocaleString()}</span>
+                </h2>
+              ) : (
+                <Row meeting={item.meeting} {...row} />
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Row({
+  meeting: m, typeNames, selectedId, isFavorite, onToggleFavorite, onSelect, onHover, from, now,
+}: Omit<Props, 'sections' | 'resetKey'> & { meeting: Meeting }) {
+  const miles = from && distanceMiles(m, from);
+  const types = (m.types ?? []).flatMap((t) => typeNames.get(t) ?? []);
+  const where = isOnlineOnly(m) ? 'Online' : shortPlace(cleanText(m.location), m.formatted_address ?? '');
+  return (
+    <div
+      className={`row${m.id === selectedId ? ' selected' : ''}`}
+      onMouseEnter={() => onHover(m)}
+      onMouseLeave={() => onHover(null)}
+    >
+      <button className="row-main" onClick={() => onSelect(m)}>
+        <span className="row-time">
+          {formatTime(m.time)}
+          <StatusLabel status={meetingStatus(m, now)} />
+        </span>
+        <span className="row-body">
+          <span className="row-name">{cleanText(m.name)}</span>
+          <span className="row-meta">
+            {miles != null && <b>{formatDistance(miles)} · </b>}
+            {where}
+          </span>
+          <span className="row-meta row-types">
+            {m.attendance_option === 'hybrid' && (
+              <span className="hybrid"><Video size={12} aria-hidden /> Also online{types.length > 0 && ' · '}</span>
+            )}
+            {types.join(', ')}
+          </span>
+        </span>
+      </button>
+      <FavoriteButton active={isFavorite(m.id)} name={cleanText(m.name)} onClick={() => onToggleFavorite(m)} />
+    </div>
+  );
+}
+
+/** Location name and street address, without repeating an address used as the name. */
+function shortPlace(location: string, fullAddress: string): string {
+  const address = fullAddress.split(', ').slice(0, 2).join(', ');
+  const street = address.split(', ')[0].toLowerCase();
+  return !location || (street && location.toLowerCase().startsWith(street)) ? address : [location, address].filter(Boolean).join(', ');
+}
+
+export function StatusLabel({ status }: { status: Status }) {
+  if (!status || status.kind === 'past') return null;
+  return (
+    <span className={`status ${status.kind}`}>
+      {status.kind === 'now' ? 'In progress' : `In ${status.minutes} min`}
+    </span>
+  );
+}
+
+export function FavoriteButton({ active, name, onClick }: { active: boolean; name: string; onClick(): void }) {
+  return (
+    <button
+      className={`icon-button favorite${active ? ' on' : ''}`}
+      aria-pressed={active}
+      aria-label={`Save ${name}`}
+      title={active ? 'Remove from saved' : 'Save meeting'}
+      onClick={onClick}
+    >
+      <Heart size={18} fill={active ? 'currentColor' : 'none'} aria-hidden />
+    </button>
+  );
+}

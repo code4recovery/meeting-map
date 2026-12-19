@@ -1,0 +1,44 @@
+# Meeting Finder
+
+Find recovery meetings on a map. Data comes from the [C4R Aggregator](https://aggregator.pjbuilds.dev).
+
+```bash
+npm install
+npm run dev     # http://localhost:5173
+npm test
+npm run build   # static site in dist/
+```
+
+There is no backend. `dist/` can be hosted anywhere static.
+
+## Contributing
+
+Branch from `main` and open a pull request. CI runs the tests, type-check and build.
+
+The site deploys with Cloudflare Pages: build command `npm run build`, output directory `dist`. Merging to `main`
+deploys the live site. Pull requests from branches in this repository get a preview link; those from forks don't.
+
+## How it works
+
+- `src/api.ts`: aggregator and place-search clients. Set `VITE_API_URL` to use another aggregator.
+- `src/lib/meetings.ts`: filtering, sorting, time zones and meeting types. No React, covered by tests.
+- `src/components/MeetingMap.tsx`: MapLibre map and its light and dark colors.
+- `src/App.tsx`: state and layout.
+
+Meetings load for the visible area, snapped to a grid so small pans reuse the cache. Types, attendance, program,
+map position and saved meetings are kept in `localStorage`, on the device only.
+
+## Outside services
+
+- Map tiles: [OpenFreeMap](https://openfreemap.org), no key.
+- Place search: [Photon](https://photon.komoot.io), a free public server with fair-use limits. It receives what
+  people type in the search box. Host your own or use a paid geocoder before heavy traffic.
+- Starting point: [GeoJS](https://www.geojs.io) looks up a first-time visitor's IP address to center the map. Returning
+  visitors start where they left off, with no lookup.
+
+## API requests that would help
+
+- `GET /meetings?ids=1,2,3`, to refresh saved meetings (today they refresh only when their area is viewed).
+- `program` on each meeting, so programs can be shown together.
+- Curated names for auto-discovered types. Codes like `TPC` and `PRMS` are hidden for now.
+- Text search (`q=`), to find a meeting by name outside the visible area.

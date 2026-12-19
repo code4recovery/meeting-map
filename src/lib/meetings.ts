@@ -1,0 +1,232 @@
+import type { FeatureCollection, Point } from 'geojson';
+import type { Bbox, Day, Meeting, MeetingType } from '../api';
+
+export type Attendance = 'all' | 'in_person' | 'online';
+
+export interface Filters {
+  attendance: Attendance;
+  types: string[];
+  query: string;
+}
+
+export const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/* ---------- Area ---------- */
+
+/**
+ * Grow a viewport outward to a zoom-dependent grid, so that small pans and
+ * zooms reuse the cached request instead of making a new one.
+ */
+export function snapBbox([south, west, north, east]: Bbox, zoom: number): Bbox {
+  const step = 180 / 2 ** Math.min(Math.floor(zoom), 12);
+  const round = (n: number) => Number(n.toFixed(5));
+  const down = (n: number, min: number) => round(Math.max(min, Math.floor(n / step) * step));
+  const up = (n: number, max: number) => round(Math.min(max, Math.ceil(n / step) * step));
+  return [down(south, -90), down(west, -180), up(north, 90), up(east, 180)];
+}
+
+export const isOnlineOnly = (m: Meeting) => m.attendance_option === 'online';
+
+/** Online-only and approximate meetings are geocoded to a city center, so a pin would mislead. */
+export function hasPin(m: Meeting): m is Meeting & { latitude: number; longitude: number } {
+  return m.latitude != null && m.longitude != null && !isOnlineOnly(m) && m.approximate !== 'yes';
+}
+
+/** Meetings with a pin must be in view; the rest belong to the wider loaded area. */
+export function inView(m: Meeting, [south, west, north, east]: Bbox): boolean {
+  if (!hasPin(m)) return true;
+  return m.latitude >= south && m.latitude <= north && m.longitude >= west && m.longitude <= east;
+}
+
+export const placeKey = (m: Meeting) => `${m.latitude?.toFixed(5)},${m.longitude?.toFixed(5)}`;
+
+export function toGeoJson(meetings: Meeting[]): FeatureCollection<Point> {
+  const places = new Map<string, { count: number; at: [number, number] }>();
+  for (const m of meetings) {
+    if (!hasPin(m)) continue;
+    const key = placeKey(m);
+    const place = places.get(key);
+    if (place) place.count++;
+    else places.set(key, { count: 1, at: [m.longitude, m.latitude] });
+  }
+  return {
+    type: 'FeatureCollection',
+    features: [...places].map(([key, { count, at }]) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: at },
+      properties: { key, count },
+    })),
+  };
+}
+
+export function distanceMiles(m: Meeting, from: [lng: number, lat: number]): number | null {
+  if (!hasPin(m)) return null;
+  const rad = Math.PI / 180;
+  const dLat = (m.latitude - from[1]) * rad;
+  const dLng = (m.longitude - from[0]) * rad;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(from[1] * rad) * Math.cos(m.latitude * rad) * Math.sin(dLng / 2) ** 2;
+  return 3958.8 * 2 * Math.asin(Math.sqrt(a));
+}
+
+export function formatDistance(miles: number, locale = navigator.language): string {
+  const usesMiles = /-(US|GB|LR|MM)\b/i.test(locale);
+  const value = usesMiles ? miles : miles * 1.60934;
+  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${usesMiles ? 'mi' : 'km'}`;
+}
+
+/* ---------- Filtering ---------- */
+
+const normalize = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+export function filterMeetings(
+  meetings: Meeting[],
+  { attendance, types, query }: Filters,
+  typeNames: Map<string, string>,
+): Meeting[] {
+  const words = normalize(query).split(/\s+/).filter(Boolean);
+  return meetings.filter((m) => {
+    if (attendance === 'in_person' && isOnlineOnly(m)) return false;
+    if (attendance === 'online' && m.attendance_option === 'in_person') return false;
+    if (!types.every((t) => m.types?.includes(t))) return false;
+    if (!words.length) return true;
+    const text = normalize(
+      [m.name, m.group, m.location, m.formatted_address, ...(m.types ?? []).map((t) => typeNames.get(t))].join(' '),
+    );
+    return words.every((w) => text.includes(w));
+  });
+}
+
+/* ---------- Types ---------- */
+
+const ISO_LANGUAGES: Record<string, string> = {
+  AF: 'af', AM: 'am', AR: 'ar', BG: 'bg', DA: 'da', DE: 'de', EL: 'el', EN: 'en', ES: 'es', FA: 'fa', FI: 'fi',
+  FR: 'fr', HE: 'he', HI: 'hi', HR: 'hr', HU: 'hu', IS: 'is', ITA: 'it', JA: 'ja', KA: 'ka', KOR: 'ko', LT: 'lt',
+  ML: 'ml', MT: 'mt', NE: 'ne', NL: 'nl', NO: 'no', PL: 'pl', POL: 'pl', POR: 'pt', PT: 'pt', PUN: 'pa',
+  RUS: 'ru', S: 'es', SK: 'sk', SL: 'sl', SV: 'sv', TH: 'th', TL: 'tl', TUR: 'tr', UK: 'uk',
+};
+const PEOPLE = new Set(['A', 'BE', 'BI', 'G', 'L', 'LGBTQ', 'LGBTQI+', 'M', 'N', 'NB', 'NDG', 'P', 'POC', 'SEN', 'T', 'W', 'Y', 'DD']);
+const ACCESS = new Set(['AL', 'AL-AN', 'ASL', 'BA', 'CCAP', 'CF', 'FF', 'OUT', 'SM', 'X', 'XB', 'DB', 'POA']);
+/** Already expressed by the attendance filter, or not something to search for. */
+const HIDDEN = new Set(['ONL', 'TC', 'PHN']);
+
+export const TYPE_GROUPS = ['Who it’s for', 'Format', 'Access and amenities', 'Language'] as const;
+export type TypeGroup = (typeof TYPE_GROUPS)[number];
+
+/** Curated types only: feeds also contribute unexplained codes like "TPC" or "PRMS". */
+export function typeNameMap(types: MeetingType[]): Map<string, string> {
+  const languages = new Intl.DisplayNames(['en'], { type: 'language' });
+  const names = new Map<string, string>();
+  for (const { code, name } of types) {
+    if (HIDDEN.has(code)) continue;
+    if (name !== code || code === 'LGBTQ' || code === 'LGBTQI+') names.set(code, name);
+    else if (Object.hasOwn(ISO_LANGUAGES, code)) names.set(code, languages.of(ISO_LANGUAGES[code]) ?? name);
+  }
+  return names;
+}
+
+export function typeGroup(code: string): TypeGroup {
+  if (PEOPLE.has(code)) return 'Who it’s for';
+  if (ACCESS.has(code)) return 'Access and amenities';
+  if (Object.hasOwn(ISO_LANGUAGES, code)) return 'Language';
+  return 'Format';
+}
+
+/* ---------- Time ---------- */
+
+const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+export function formatTime(time: string | null, locale?: string): string {
+  if (!time) return 'Time varies';
+  const date = new Date(2000, 0, 1, Number(time.slice(0, 2)), Number(time.slice(3, 5)));
+  return date.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
+}
+
+const clocks = new Map<string, Intl.DateTimeFormat>();
+
+/** Weekday and minutes past midnight right now in a time zone. */
+export function clockIn(timeZone: string | undefined, now: Date): { day: number; minutes: number } {
+  const key = timeZone ?? '';
+  let format = clocks.get(key);
+  if (!format) {
+    const options: Intl.DateTimeFormatOptions = { weekday: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+    try {
+      format = new Intl.DateTimeFormat('en-US', { ...options, timeZone });
+    } catch {
+      format = new Intl.DateTimeFormat('en-US', options); // unknown zone in the feed
+    }
+    clocks.set(key, format);
+  }
+  const parts = Object.fromEntries(format.formatToParts(now).map((p) => [p.type, p.value]));
+  return { day: DAYS.indexOf(parts.weekday), minutes: Number(parts.hour) * 60 + Number(parts.minute) };
+}
+
+export type Status = { kind: 'past' } | { kind: 'now' } | { kind: 'soon'; minutes: number } | null;
+
+export function meetingStatus(m: Meeting, now: Date): Status {
+  if (m.day == null || !m.time) return null;
+  const clock = clockIn(m.timezone, now);
+  if (clock.day !== m.day) return null;
+  const start = toMinutes(m.time);
+  let end = m.end_time ? toMinutes(m.end_time) : start + 60;
+  if (end <= start) end += 24 * 60; // runs past midnight
+  if (clock.minutes >= end) return { kind: 'past' };
+  if (clock.minutes >= start) return { kind: 'now' };
+  const minutes = start - clock.minutes;
+  return minutes <= 60 ? { kind: 'soon', minutes } : null;
+}
+
+export interface Section {
+  title: string;
+  meetings: Meeting[];
+}
+
+/** Sections by day beginning with today, with today's finished meetings moved to the end. */
+export function toSections(meetings: Meeting[], day: Day, now: Date): Section[] {
+  const today = now.getDay();
+  const days: Meeting[][] = DAYS.map(() => []);
+  const past: Meeting[] = [];
+  const unscheduled: Meeting[] = [];
+  for (const m of meetings) {
+    if (m.day == null) unscheduled.push(m);
+    else if (m.day === today && meetingStatus(m, now)?.kind === 'past') past.push(m);
+    else days[m.day]?.push(m);
+  }
+  const byTime = (a: Meeting, b: Meeting) =>
+    (a.time ?? '99').localeCompare(b.time ?? '99') || a.name.localeCompare(b.name);
+  return DAYS.map((_, i): Section => {
+    const index = (today + i) % 7;
+    return { title: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : DAYS[index], meetings: days[index] };
+  })
+    .concat({ title: 'Earlier today', meetings: past }, { title: 'By appointment', meetings: unscheduled })
+    .filter((s) => s.meetings.length && (day === 'any' || s.title !== 'By appointment'))
+    .map((s) => ({ ...s, meetings: s.meetings.sort(byTime) }));
+}
+
+/* ---------- Untrusted feed content ---------- */
+
+/** Only web links: feeds are third-party content. */
+export function safeUrl(url: string | undefined): string | undefined {
+  try {
+    const parsed = new URL(url ?? '');
+    return ['https:', 'http:'].includes(parsed.protocol) ? parsed.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Some feeds send HTML entities and tags. The result is rendered as text, never as HTML. */
+export function cleanText(text: string | undefined): string {
+  if (!text) return '';
+  if (!/[&<]/.test(text)) return text.trim();
+  const doc = new DOMParser().parseFromString(text.replace(/<br\s*\/?>|<\/p>/gi, '\n'), 'text/html');
+  return (doc.body.textContent ?? '').trim();
+}
+
+export function directionsUrl(m: Meeting): string {
+  const destination = encodeURIComponent(m.formatted_address || `${m.latitude},${m.longitude}`);
+  return /Mac|iPhone|iPad/.test(navigator.userAgent)
+    ? `https://maps.apple.com/?daddr=${destination}`
+    : `https://www.google.com/maps/dir/?api=1&destination=${destination}`;
+}

@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { parseIpLocation, type Meeting } from '../api';
+import { clockIn, filterMeetings, inView, meetingStatus, safeUrl, snapBbox, toGeoJson, toSections, typeNameMap } from './meetings';
+
+const make = (m: Partial<Meeting>): Meeting => ({
+  id: 1, name: 'Test', slug: 'test', day: 6, time: '12:00:00', attendance_option: 'in_person',
+  latitude: 40.7, longitude: -74, timezone: 'America/New_York', ...m,
+});
+const names = new Map([['O', 'Open'], ['W', 'Women']]);
+const filters = { attendance: 'all', types: [], query: '' } as const;
+// Saturday 13:30 in New York
+const now = new Date('2026-12-19T18:30:00Z');
+
+describe('filterMeetings', () => {
+  const list = [
+    make({ id: 1, types: ['O', 'W'], location: 'Église Saint-Jean' }),
+    make({ id: 2, types: ['O'], attendance_option: 'online' }),
+    make({ id: 3, attendance_option: 'hybrid' }),
+  ];
+  const ids = (f: object) => filterMeetings(list, { ...filters, types: [], ...f }, names).map((m) => m.id);
+
+  it('requires every selected type', () => {
+    expect(ids({ types: ['O'] })).toEqual([1, 2]);
+    expect(ids({ types: ['O', 'W'] })).toEqual([1]);
+  });
+  it('counts hybrid meetings as both in person and online', () => {
+    expect(ids({ attendance: 'in_person' })).toEqual([1, 3]);
+    expect(ids({ attendance: 'online' })).toEqual([2, 3]);
+  });
+  it('searches type names and ignores accents', () => {
+    expect(ids({ query: 'women' })).toEqual([1]);
+    expect(ids({ query: 'eglise' })).toEqual([1]);
+  });
+});
+
+describe('time', () => {
+  it('uses the meeting’s own time zone', () => {
+    expect(clockIn('America/New_York', now)).toEqual({ day: 6, minutes: 13 * 60 + 30 });
+    expect(clockIn('Not/AZone', now)).toBeTruthy();
+  });
+  it('labels meetings relative to now', () => {
+    expect(meetingStatus(make({ time: '12:00:00' }), now)).toEqual({ kind: 'past' });
+    expect(meetingStatus(make({ time: '13:00:00', end_time: '14:00:00' }), now)).toEqual({ kind: 'now' });
+    expect(meetingStatus(make({ time: '14:00:00' }), now)).toEqual({ kind: 'soon', minutes: 30 });
+    expect(meetingStatus(make({ time: '13:00:00', end_time: '00:30:00' }), now)).toEqual({ kind: 'now' });
+    expect(meetingStatus(make({ day: 0 }), now)).toBeNull();
+  });
+  it('puts finished meetings last', () => {
+    const sections = toSections([make({ id: 1 }), make({ id: 2, time: '20:00:00' })], 6, now);
+    expect(sections.map((s) => [s.title, s.meetings[0].id])).toEqual([['Today', 2], ['Earlier today', 1]]);
+  });
+});
+
+describe('map', () => {
+  it('reuses one area for small pans and always covers the viewport', () => {
+    const a = snapBbox([40.61, -74.11, 40.79, -73.91], 11);
+    expect(snapBbox([40.62, -74.1, 40.785, -73.9], 11)).toEqual(a);
+    expect(a[0] <= 40.61 && a[1] <= -74.11 && a[2] >= 40.79 && a[3] >= -73.91).toBe(true);
+  });
+  it('groups pins by place and leaves out online-only meetings', () => {
+    const { features } = toGeoJson([make({}), make({ id: 2 }), make({ id: 3, attendance_option: 'online' })]);
+    expect(features.map((f) => f.properties?.count)).toEqual([2]);
+  });
+  it('keeps online meetings wherever the map is', () => {
+    expect(inView(make({}), [0, 0, 1, 1])).toBe(false);
+    expect(inView(make({ attendance_option: 'online' }), [0, 0, 1, 1])).toBe(true);
+  });
+});
+
+it('hides unexplained type codes but names languages', () => {
+  const map = typeNameMap([
+    { code: 'O', name: 'Open', auto_discovered: false },
+    { code: 'PRMS', name: 'PRMS', auto_discovered: true },
+    { code: 'ES', name: 'ES', auto_discovered: true },
+  ]);
+  expect([...map]).toEqual([['O', 'Open'], ['ES', 'Spanish']]);
+});
+
+it('only allows web links', () => {
+  expect(safeUrl('javascript:alert(1)')).toBeUndefined();
+  expect(safeUrl('https://zoom.us/j/1')).toBe('https://zoom.us/j/1');
+});
+
+it('ignores IP lookups that only know the country', () => {
+  expect(parseIpLocation({ city: 'Oakland', latitude: '37.8', longitude: '-122.2' })).toEqual([-122.2, 37.8]);
+  expect(parseIpLocation({ latitude: '37.751', longitude: '-97.822' })).toBeNull();
+  expect(parseIpLocation({ city: 'X', latitude: 'nil', longitude: 'nil' })).toBeNull();
+});
