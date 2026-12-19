@@ -110,7 +110,8 @@ it('ignores IP lookups that only know the country', () => {
 it('toggles attendance without ever leaving both off', () => {
   expect(toggleAttendance('in_person', 'online', false)).toBe('all');
   expect(toggleAttendance('all', 'online', true)).toBe('in_person');
-  expect(toggleAttendance('in_person', 'in_person', true)).toBe('online');
+  expect(toggleAttendance('in_person', 'in_person', true)).toBe('in_person');
+  expect(toggleAttendance('online', 'online', true)).toBe('online');
   expect(toggleAttendance('all', 'online', false)).toBe('all'); // coming back from Saved
 });
 
