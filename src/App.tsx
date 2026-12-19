@@ -74,10 +74,10 @@ export function App() {
   // Enter searches past the visible area, for as long as the search stays as it was.
   const [wideSearch, setWideSearch] = useState<{ query: string; from: MapPosition } | null>(null);
   const wide = !saved && wideSearch?.query === query ? wideSearch : null;
-  const wideOptions = (from: MapPosition) => ({
-    queryKey: ['wide', program, day, bboxAround(from.center, WIDE_MILES)],
+  const wideOptions = (from: MapPosition, onDay = day) => ({
+    queryKey: ['wide', program, onDay, bboxAround(from.center, WIDE_MILES)],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
-      fetchMeetings(bboxAround(from.center, WIDE_MILES), program, day, signal),
+      fetchMeetings(bboxAround(from.center, WIDE_MILES), program, onDay, signal),
   });
   const closeEnough = view !== null && view.zoom >= MIN_ZOOM;
   const bbox = closeEnough ? snapBbox(view.bounds, view.zoom) : null;
@@ -109,12 +109,29 @@ export function App() {
     () => filterMeetings(view && !wide ? loaded.filter((m) => inView(m, view.bounds)) : loaded, { attendance, types, excluded, query: text }, typeNames),
     [loaded, view, wide, attendance, types, excluded, text, typeNames],
   );
+  // Someone who knows a meeting's name may not know its day, so a search that finds nothing checks the whole week.
+  const searched = useDebounced(query.trim(), 400);
+  const checkWeek = !saved && day !== 'any' && searched.length >= 3 && searched === text.trim() && base.length === 0
+    && listQuery.isSuccess && !listQuery.isFetching;
+  const weekQuery = useQuery({
+    queryKey: wide ? wideOptions(wide.from, 'any').queryKey : ['meetings', program, 'any', bbox],
+    queryFn: ({ signal }) =>
+      fetchMeetings(wide ? bboxAround(wide.from.center, WIDE_MILES) : bbox!, program, 'any', signal),
+    enabled: checkWeek && (wide !== null || bbox !== null),
+  });
+  const weekMatches = useMemo(() => {
+    if (!checkWeek || !weekQuery.data || !view) return NO_MEETINGS;
+    const { meetings } = weekQuery.data;
+    const here = wide ? within(meetings, wide.from) : meetings.filter((m) => inView(m, view.bounds));
+    return filterMeetings(here, { attendance, types, excluded, query: text }, typeNames);
+  }, [checkWeek, weekQuery.data, view, wide, attendance, types, excluded, text, typeNames]);
+  const otherDays = weekMatches.length > 0;
   const favoriteList = useMemo(() => Object.values(favorites), [favorites]);
-  const pool = saved ? favoriteList : base;
+  const pool = saved ? favoriteList : otherDays ? weekMatches : base;
   const visible = useMemo(() => (place ? pool.filter((m) => hasPin(m) && placeKey(m) === place) : pool), [pool, place]);
   // From the visitor when they've shared where they are, otherwise from the middle of the area they're looking at.
   const near = location ?? wide?.from.center ?? view?.center ?? null;
-  const sections = useMemo(() => toSections(visible, saved ? 'any' : day, now, near), [visible, saved, day, now, near]);
+  const sections = useMemo(() => toSections(visible, saved || otherDays ? 'any' : day, now, near), [visible, saved, otherDays, day, now, near]);
   const typeCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const m of base) for (const t of new Set(m.types)) counts.set(t, (counts.get(t) ?? 0) + 1);
@@ -124,8 +141,8 @@ export function App() {
   // Someone looking for online meetings has no use for where the hybrid ones are held.
   const showPins = saved || attendance !== 'online';
   const geojson = useMemo(
-    () => toGeoJson(!showPins ? NO_MEETINGS : saved ? favoriteList : filterMeetings(loaded, { attendance, types, excluded, query: text }, typeNames)),
-    [showPins, saved, favoriteList, loaded, attendance, types, excluded, text, typeNames],
+    () => toGeoJson(!showPins ? NO_MEETINGS : saved ? favoriteList : otherDays ? weekMatches : filterMeetings(loaded, { attendance, types, excluded, query: text }, typeNames)),
+    [showPins, saved, favoriteList, otherDays, weekMatches, loaded, attendance, types, excluded, text, typeNames],
   );
 
   // The main list holds one day, so a place's full week is loaded when one of its meetings is opened.
@@ -231,7 +248,7 @@ export function App() {
     (document.activeElement as HTMLElement | null)?.blur();
   }
 
-  /** Looks within 100 km and shows what it finds. If that's nothing, tries the search as a place. */
+  /** Looks within 100 km and shows what it finds. If that's nothing, goes to the place it names, if any. */
   async function searchWider() {
     const typed = query.trim();
     if (!typed || !view) return;
@@ -240,21 +257,33 @@ export function App() {
     (document.activeElement as HTMLElement | null)?.blur();
     if (mobile) setSnap('half');
     const unchanged = () => latestQuery.current === query;
+    const fitTo = (found: Meeting[]) =>
+      map.current?.fit(found.filter(hasPin).map((m) => [m.longitude, m.latitude]));
+    let otherDaysFound: Meeting[] = [];
     try {
       if (closeEnough && !isNickname(typed)) {
         const from = wide?.from ?? view;
         setWideSearch({ query, from });
-        const { meetings } = await queryClient.fetchQuery(wideOptions(from));
-        const found = filterMeetings(within(meetings, from), { attendance, types, excluded, query }, typeNames);
+        const find = async (onDay: Day) => {
+          const { meetings } = await queryClient.fetchQuery(wideOptions(from, onDay));
+          return filterMeetings(within(meetings, from), { attendance, types, excluded, query }, typeNames);
+        };
+        const found = await find(day);
         if (!unchanged()) return;
-        if (found.length) {
-          map.current?.fit(found.filter(hasPin).map((m) => [m.longitude, m.latitude]));
-          return;
+        if (found.length) return fitTo(found);
+        if (day !== 'any') {
+          otherDaysFound = await find('any');
+          if (!unchanged()) return;
+          // A city's name is in the address of many meetings, so only a meeting's own name comes before a city.
+          if (otherDaysFound.some((m) => m.name.toLowerCase().includes(typed.toLowerCase()))) return fitTo(otherDaysFound);
         }
       }
-      if (!isPlaceSearch(typed)) return;
-      const [first] = await queryClient.fetchQuery(placesOptions(typed));
-      if (first && unchanged()) await goTo(first);
+      const match = isPlaceSearch(typed)
+        ? (await queryClient.fetchQuery(placesOptions(typed))).find((p) => p.exact)
+        : undefined;
+      if (!unchanged()) return;
+      if (match) await goTo(match);
+      else if (otherDaysFound.length) fitTo(otherDaysFound);
     } catch {
       // The list shows its own message when meetings can't be loaded.
     }
@@ -341,7 +370,7 @@ export function App() {
     [focus, showPins],
   );
   const covered = selected !== null || showTypes;
-  const loading = !saved && listQuery.isFetching;
+  const loading = !saved && (listQuery.isFetching || (checkWeek && weekQuery.isFetching));
   const today = now.getDay();
 
   return (
@@ -501,8 +530,9 @@ export function App() {
           ) : (
             !saved && (closeEnough || wide) && listQuery.data && (
               <p className="summary" role="status">
-                {wide ? msg.withinDistance(visible.length, formatDistance(WIDE_MILES)) : msg.inThisArea(visible.length)}
-                {listQuery.data.truncated && `. ${wide ? msg.pickDayForAll : msg.zoomForAll}`}
+                {otherDays ? msg.onOtherDays(visible.length, day === today ? null : dayNames[day as number])
+                  : wide ? msg.withinDistance(visible.length, formatDistance(WIDE_MILES)) : msg.inThisArea(visible.length)}
+                {listQuery.data.truncated && !otherDays && `. ${wide ? msg.pickDayForAll : msg.zoomForAll}`}
               </p>
             )
           )}
@@ -519,7 +549,7 @@ export function App() {
               onHover={mobile ? () => {} : setHovered}
               from={location}
               now={now}
-              resetKey={[saved, day, place, text, attendance, types, excluded.join('-'), program, wide !== null, ...(saved || wide || !view ? [] : [view.center, view.zoom, loaded.length])].join('|')}
+              resetKey={[saved, day, place, text, attendance, types, excluded.join('-'), program, wide !== null, otherDays, ...(saved || wide || !view ? [] : [view.center, view.zoom, loaded.length])].join('|')}
             />
           ) : (
             <div className="empty">{renderEmpty()}</div>
@@ -534,7 +564,7 @@ export function App() {
             counts={typeCounts}
             included={types}
             excluded={excluded}
-            resultCount={base.length}
+            resultCount={otherDays ? weekMatches.length : base.length}
             onChange={setTypeFilters}
             onClose={() => { setShowTypes(false); if (mobile) setSnap('half'); }}
           />
@@ -589,7 +619,7 @@ export function App() {
     return (
       <>
         <h2>{msg.noMatch}</h2>
-        <p>{msg.noMatchHelp}</p>
+        <p>{checkWeek && weekQuery.isSuccess && !weekQuery.data.truncated ? msg.noMatchAnyDay : msg.noMatchHelp}</p>
         {query.trim() && !wide && (
           <button className="button" onClick={() => void searchWider()}>{msg.searchWithin(formatDistance(WIDE_MILES))}</button>
         )}

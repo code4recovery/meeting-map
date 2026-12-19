@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPlaceSearch, mergePlaces, parseIpLocation, type Meeting, type Place } from '../api';
+import { isPlaceSearch, looksLikeAddress, obviousAddresses, obviousCities, parseIpLocation, type Meeting, type Place } from '../api';
 import { pickLocale, typeName } from './i18n';
 import { assumeEnglish, bboxAround, clockIn, filterMeetings, inView, listedTypes, meetingStatus, nextMeeting, safeUrl, snapBbox, toggleAttendance, toGeoJson, toSections, typeNameMap } from './meetings';
 
@@ -138,17 +138,46 @@ it('counts meetings with no spoken language listed as English', () => {
   expect(listedTypes(make({ types: ['EN', 'S'] }))).toEqual(['EN', 'S']);
 });
 
-it('suggests cities that fit the search before other places', () => {
-  const place = (id: string, name: string): Place => ({ id, name, detail: '' });
-  const names = (query: string, cities: Place[], others: Place[]) => mergePlaces(query, cities, others).map((p) => p.name);
-  const lanes = [place('1', 'Oak Lane'), place('2', 'Oakland')];
-  expect(names('oakl', [place('2', 'Oakland'), place('3', 'Oakley')], lanes)).toEqual(['Oakland', 'Oakley', 'Oak Lane']);
-  expect(names('san jose, ca', [place('4', 'San José')], [])).toEqual(['San José']);
-  expect(names('san jose california', [place('4', 'San José')], [])).toEqual(['San José']);
-  expect(names('st. louis', [place('6', 'Saint Louis')], [])).toEqual(['Saint Louis']);
-  expect(names('new york city', [place('7', 'New York')], lanes)[0]).toBe('New York');
-  expect(['nyc', 'LA', 'lo', 'oak'].map(isPlaceSearch)).toEqual([true, true, false, true]);
-  expect(names('oak street', [place('5', 'Oakley')], lanes)).toEqual(['Oak Lane', 'Oakland']);
+describe('place suggestions', () => {
+  const at = (name: string, coarse_location: string, distance = 10) => ({ gid: name + coarse_location, name, coarse_location, distance });
+  const label = (p: Place) => `${p.name}, ${p.detail}${p.exact ? ' (exact)' : ''}`;
+  const cities = (query: string, ...list: ReturnType<typeof at>[]) => obviousCities(query, list).map(label);
+  const addresses = (query: string, ...list: ReturnType<typeof at>[]) => obviousAddresses(query, list).map(label);
+
+  it('completes a city name as it’s typed', () => {
+    expect(cities('oakl', at('Oakland', 'California, USA', 2000), at('Oakley', 'California, USA')))
+      .toEqual(['Oakland, California, USA', 'Oakley, California, USA']);
+    expect(cities('los', at('Los Altos', 'California, USA'))).toHaveLength(1);
+  });
+  it('recognizes a full name, with or without its state', () => {
+    for (const query of ['st louis', 'St. Louis, MO', 'saint louis missouri', 'st louis usa']) {
+      expect(cities(query, at('Lake St. Louis', 'Missouri, USA'), at('St. Louis', 'Missouri, USA', 2000)))
+        .toEqual(['St. Louis, Missouri, USA (exact)']);
+    }
+    expect(cities('new york ny', at('New York', 'New York, USA'))).toHaveLength(1);
+    expect(cities('new york city', at('New York', 'New York, USA'))).toHaveLength(1);
+    expect(cities('montreal', at('Montréal', 'Québec, Canada'))).toHaveLength(1);
+  });
+  it('accepts a name in either language', () => {
+    const list = [{ gid: 'ny', name: 'Nueva York', coarse_location: 'Estados Unidos' }];
+    expect(obviousCities('new york', list, new Map([['ny', 'New York']])).map((p) => p.exact)).toEqual([true]);
+  });
+  it('leaves out places that only resemble a meeting name', () => {
+    expect(cities('serenity', at('Serenity Shores', 'Ohio, USA', 752))).toEqual([]);
+    expect(cities('hope group', at('Hope', 'Arkansas, USA', 500))).toEqual([]);
+    expect(addresses('12 steps', at('12 Steps Road', 'Napanoch, NY, USA', 1355))).toEqual([]);
+  });
+  it('finds addresses and postal codes', () => {
+    expect(addresses('11400 olde cab', at('11400 Olde Cabin Road', 'St. Louis, MO, USA'), at('11400 Olde Cedar Court', 'Davidson, NC, USA')))
+      .toEqual(['11400 Olde Cabin Road, St. Louis, MO, USA (exact)']);
+    expect(addresses('22654 mission blvd hayward', at('22654 Mission Boulevard', 'Hayward, CA, USA'))).toHaveLength(1);
+    expect(addresses('63141', at('63141', 'Creve Coeur, MO, USA', 3000))).toHaveLength(1);
+    expect(['1555 oak ave', '94022', 'H2X 1Y4', '10:10 group', 'nick of time', '12x12'].map(looksLikeAddress))
+      .toEqual([true, true, true, false, false, false]);
+  });
+  it('waits for three letters, except for nicknames', () => {
+    expect(['nyc', 'LA', 'lo', 'oak'].map(isPlaceSearch)).toEqual([true, true, false, true]);
+  });
 });
 
 it('boxes in everything within a distance', () => {
