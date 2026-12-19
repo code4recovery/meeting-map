@@ -57,6 +57,13 @@ export function inView(m: Meeting, [south, west, north, east]: Bbox): boolean {
 
 export const placeKey = (m: Meeting) => `${m.latitude?.toFixed(5)},${m.longitude?.toFixed(5)}`;
 
+/** A small box around one place, to load everything held there. */
+export function placeBbox({ latitude, longitude }: { latitude: number; longitude: number }): Bbox {
+  const pad = 0.0002; // about 20 meters
+  const round = (n: number) => Number(n.toFixed(5));
+  return [round(latitude - pad), round(longitude - pad), round(latitude + pad), round(longitude + pad)];
+}
+
 export function toGeoJson(meetings: Meeting[]): FeatureCollection<Point> {
   const places = new Map<string, { count: number; at: [number, number] }>();
   for (const m of meetings) {

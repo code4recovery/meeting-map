@@ -8,7 +8,7 @@ import { MeetingMap, type MapHandle, type View } from './components/MeetingMap';
 import { TypePanel } from './components/TypePanel';
 import { useDebounced, useMediaQuery, useNow, usePersistentState } from './lib/hooks';
 import {
-  cleanText, DAYS, filterMeetings, hasPin, inView, placeKey, snapBbox, toggleAttendance, toGeoJson, toSections, typeNameMap, type Attendance,
+  cleanText, DAYS, filterMeetings, hasPin, inView, placeBbox, placeKey, snapBbox, toggleAttendance, toGeoJson, toSections, typeNameMap, type Attendance,
 } from './lib/meetings';
 
 /** Wider than this covers several states: too many meetings to be a useful list. */
@@ -41,7 +41,10 @@ export function App() {
   const [day, setDay] = useState<Day>(() => new Date().getDay());
   const [query, setQuery] = useState('');
   const [saved, setSaved] = useState(false);
-  const [selected, setSelected] = useState<Meeting | null>(null);
+  // The meetings opened one from another, so Back retraces them. The last one is showing.
+  const [trail, setTrail] = useState<Meeting[]>([]);
+  const selected = trail.at(-1) ?? null;
+  const setSelected = (meeting: Meeting | null) => setTrail(meeting ? [meeting] : []);
   const [place, setPlace] = useState<string | null>(null);
   const [hovered, setHovered] = useState<Meeting | null>(null);
   const [showTypes, setShowTypes] = useState(false);
@@ -99,6 +102,22 @@ export function App() {
     () => toGeoJson(!showPins ? NO_MEETINGS : saved ? favoriteList : filterMeetings(loaded, { attendance, types, excluded, query: text }, typeNames)),
     [showPins, saved, favoriteList, loaded, attendance, types, excluded, text, typeNames],
   );
+
+  // The main list holds one day, so a place's full week is loaded when one of its meetings is opened.
+  const selectedPlace = selected && hasPin(selected) ? selected : null;
+  const placeQuery = useQuery({
+    queryKey: ['place', program, selectedPlace && placeKey(selectedPlace)],
+    queryFn: ({ signal }) => fetchMeetings(placeBbox(selectedPlace!), program, 'any', signal),
+    enabled: selectedPlace !== null,
+  });
+  const othersHere = useMemo(() => {
+    if (!selectedPlace || !placeQuery.data) return NO_MEETINGS;
+    const here = placeQuery.data.meetings.filter(
+      (m) => m.id !== selectedPlace.id && hasPin(m) && placeKey(m) === placeKey(selectedPlace),
+    );
+    const wanted = filterMeetings(here, { attendance: 'all', types: [], excluded, query: '' }, typeNames);
+    return toSections(wanted, 'any', now).flatMap((s) => s.meetings);
+  }, [selectedPlace, placeQuery.data, excluded, typeNames, now]);
 
   // Favorites are stored whole so they work offline; refresh them whenever newer data goes by.
   useEffect(() => {
@@ -404,7 +423,7 @@ export function App() {
 
           {place ? (
             <div className="summary">
-              <button className="text-button" onClick={() => setPlace(null)}><ChevronLeft size={18} aria-hidden /> All meetings</button>
+              <button className="button back" onClick={() => setPlace(null)}><ChevronLeft size={18} aria-hidden /> All meetings</button>
               <strong>{cleanText(visible[0]?.location) || visible[0]?.formatted_address}</strong>
             </div>
           ) : (
@@ -450,11 +469,14 @@ export function App() {
         )}
         {selected && (
           <MeetingDetail
+            key={selected.id}
+            others={othersHere}
+            onSelect={(m) => setTrail([...trail, m])}
             meeting={favorites[selected.id] ?? selected}
             typeNames={typeNames}
             favorite={selected.id in favorites}
             now={now}
-            onBack={() => setSelected(null)}
+            onBack={() => setTrail(trail.slice(0, -1))}
             onToggleFavorite={() => toggleFavorite(selected)}
             onShowOnMap={() => hasPin(selected) && map.current?.showPoint([selected.longitude, selected.latitude], true)}
           />

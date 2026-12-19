@@ -139,9 +139,10 @@ h1:focus { outline: none; }
 
 /* Detail and type panels */
 .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--panel); }
-.overlay-bar { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 8px 12px 4px 16px; }
+.overlay-bar { display: flex; align-items: center; justify-content: space-between; padding: 16px 12px 8px 16px; }
 .overlay-bar h1 { font-size: 20px; }
-.overlay-bar .text-button:first-child { margin-left: -6px; }
+.back { gap: 4px; padding: 0 14px 0 9px; font-size: 14px; }
+.summary .back { margin-bottom: 8px; }
 .overlay-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 28px; }
 .overlay-scroll > h1 { font-size: 24px; line-height: 1.2; letter-spacing: -0.01em; overflow-wrap: anywhere; text-wrap: balance; }
 .overlay-scroll .when { margin-top: 6px; font-size: 16px; }
@@ -155,6 +156,9 @@ h1:focus { outline: none; }
 .tags li { padding: 3px 10px; border-radius: 13px; background: var(--fill); font-size: 13px; }
 article section { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 article section h2 { margin-bottom: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.others li + li { border-top: 1px solid var(--divider); }
+.others button { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px; width: calc(100% + 16px); margin: 0 -8px; padding: 10px 8px; border-radius: 10px; text-align: left; }
+.others button:hover { background: var(--hover); }
 .prose { margin-top: 6px; white-space: pre-line; overflow-wrap: anywhere; }
 .muted { color: var(--muted); }
 .small { margin-top: 12px; font-size: 13px; }

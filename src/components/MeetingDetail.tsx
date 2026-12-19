@@ -1,7 +1,7 @@
 import { ChevronLeft, ExternalLink, MapPin, Navigation, Phone, Video } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import type { Meeting } from '../api';
-import { cleanText, DAYS, directionsUrl, formatTime, hasPin, isOnlineOnly, meetingStatus, safeUrl } from '../lib/meetings';
+import { cleanText, DAYS, directionsUrl, formatTime, hasPin, isOnlineOnly, listedTypes, meetingStatus, safeUrl } from '../lib/meetings';
 import { FavoriteButton, StatusLabel } from './MeetingList';
 
 /** Feeds refresh daily, so a longer gap means the meeting may have been delisted. */
@@ -9,15 +9,20 @@ const STALE_DAYS = 14;
 
 interface Props {
   meeting: Meeting;
+  /** Everything else held at the same place, all week. */
+  others: Meeting[];
   typeNames: Map<string, string>;
   favorite: boolean;
   now: Date;
   onBack(): void;
+  onSelect(meeting: Meeting): void;
   onToggleFavorite(): void;
   onShowOnMap(): void;
 }
 
-export function MeetingDetail({ meeting: m, typeNames, favorite, now, onBack, onToggleFavorite, onShowOnMap }: Props) {
+export function MeetingDetail({
+  meeting: m, others, typeNames, favorite, now, onBack, onSelect, onToggleFavorite, onShowOnMap,
+}: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), [m.id]);
 
@@ -33,7 +38,7 @@ export function MeetingDetail({ meeting: m, typeNames, favorite, now, onBack, on
   return (
     <article className="overlay" aria-label={name}>
       <header className="overlay-bar">
-        <button className="text-button" onClick={onBack}><ChevronLeft size={18} aria-hidden /> Back</button>
+        <button className="button back" onClick={onBack}><ChevronLeft size={18} aria-hidden /> Back</button>
         <FavoriteButton active={favorite} name={name} onClick={onToggleFavorite} />
       </header>
       <div className="overlay-scroll">
@@ -77,7 +82,7 @@ export function MeetingDetail({ meeting: m, typeNames, favorite, now, onBack, on
             {m.approximate === 'yes' && <p className="muted">Only an approximate location is listed.</p>}
             <Text>{m.location_notes}</Text>
             {hasPin(m) && (
-              <button className="text-button" onClick={onShowOnMap}><MapPin size={15} aria-hidden /> Zoom to location</button>
+              <button className="text-button" onClick={onShowOnMap}><MapPin size={15} aria-hidden /> Jump to location</button>
             )}
           </section>
         )}
@@ -99,6 +104,28 @@ export function MeetingDetail({ meeting: m, typeNames, favorite, now, onBack, on
                 <ExternalLink size={15} aria-hidden /> Website
               </a>
             )}
+          </section>
+        )}
+        {others.length > 0 && (
+          <section>
+            <h2>{others.length} other {others.length === 1 ? 'meeting' : 'meetings'} at this location</h2>
+            <ul className="others">
+              {others.map((other) => (
+                <li key={other.id}>
+                  <button onClick={() => onSelect(other)}>
+                    <span className="row-time">
+                      {other.day == null ? 'By appt.' : DAYS[other.day].slice(0, 3)}
+                      <br />
+                      {other.time && formatTime(other.time)}
+                    </span>
+                    <span>
+                      <span className="row-name">{cleanText(other.name)}</span>
+                      <span className="row-meta">{listedTypes(other).flatMap((t) => typeNames.get(t) ?? []).join(', ')}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
         {m.updated && (
