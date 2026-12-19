@@ -112,7 +112,9 @@ export function App() {
   const favoriteList = useMemo(() => Object.values(favorites), [favorites]);
   const pool = saved ? favoriteList : base;
   const visible = useMemo(() => (place ? pool.filter((m) => hasPin(m) && placeKey(m) === place) : pool), [pool, place]);
-  const sections = useMemo(() => toSections(visible, saved ? 'any' : day, now), [visible, saved, day, now]);
+  // From the visitor when they've shared where they are, otherwise from the middle of the area they're looking at.
+  const near = location ?? wide?.from.center ?? view?.center ?? null;
+  const sections = useMemo(() => toSections(visible, saved ? 'any' : day, now, near), [visible, saved, day, now, near]);
   const typeCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const m of base) for (const t of new Set(m.types)) counts.set(t, (counts.get(t) ?? 0) + 1);
