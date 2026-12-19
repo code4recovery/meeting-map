@@ -64,6 +64,17 @@ export function placeBbox({ latitude, longitude }: { latitude: number; longitude
   return [round(latitude - pad), round(longitude - pad), round(latitude + pad), round(longitude + pad)];
 }
 
+/** The box that holds a circle, for loading everything within a distance. */
+export function bboxAround([lng, lat]: [lng: number, lat: number], miles: number): Bbox {
+  const dLat = miles / 69;
+  const dLng = dLat / Math.max(0.1, Math.cos((lat * Math.PI) / 180));
+  const round = (n: number) => Number(n.toFixed(2));
+  return [
+    round(Math.max(-90, lat - dLat)), round(Math.max(-180, lng - dLng)),
+    round(Math.min(90, lat + dLat)), round(Math.min(180, lng + dLng)),
+  ];
+}
+
 export function toGeoJson(meetings: Meeting[]): FeatureCollection<Point> {
   const places = new Map<string, { count: number; at: [number, number] }>();
   for (const m of meetings) {

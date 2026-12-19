@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isPlaceSearch, mergePlaces, parseIpLocation, type Meeting, type Place } from '../api';
-import { assumeEnglish, clockIn, filterMeetings, inView, listedTypes, meetingStatus, nextMeeting, safeUrl, snapBbox, toggleAttendance, toGeoJson, toSections, typeNameMap } from './meetings';
+import { assumeEnglish, bboxAround, clockIn, filterMeetings, inView, listedTypes, meetingStatus, nextMeeting, safeUrl, snapBbox, toggleAttendance, toGeoJson, toSections, typeNameMap } from './meetings';
 
 const make = (m: Partial<Meeting>): Meeting => ({
   id: 1, name: 'Test', slug: 'test', day: 6, time: '12:00:00', attendance_option: 'in_person',
@@ -137,4 +137,11 @@ it('suggests cities that fit the search before other places', () => {
   expect(names('new york city', [place('7', 'New York')], lanes)[0]).toBe('New York');
   expect(['nyc', 'LA', 'lo', 'oak'].map(isPlaceSearch)).toEqual([true, true, false, true]);
   expect(names('oak street', [place('5', 'Oakley')], lanes)).toEqual(['Oak Lane', 'Oakland']);
+});
+
+it('boxes in everything within a distance', () => {
+  const [south, west, north, east] = bboxAround([-122, 37.5], 69);
+  expect([south, north]).toEqual([36.5, 38.5]);
+  expect(east + 122).toBeCloseTo(1.26, 1);
+  expect(west + 122).toBeCloseTo(-1.26, 1);
 });

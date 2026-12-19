@@ -41,4 +41,4 @@ map position and saved meetings are kept in `localStorage`, on the device only.
 - `GET /meetings?ids=1,2,3`, to refresh saved meetings (today they refresh only when their area is viewed).
 - `program` on each meeting, so programs can be shown together.
 - Curated names for auto-discovered types. Codes like `TPC` and `PRMS` are hidden for now.
-- Text search (`q=`), to find a meeting by name outside the visible area.
+- Text search (`q=`), to find a meeting by name anywhere. Pressing Enter covers 100 km by loading every meeting there.
