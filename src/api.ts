@@ -121,21 +121,71 @@ interface PhotonFeature {
   };
 }
 
+/** Short names the place search doesn't know. */
+const NICKNAMES: Record<string, string> = {
+  atl: 'Atlanta, Georgia',
+  dc: 'Washington, District of Columbia',
+  la: 'Los Angeles, California',
+  nola: 'New Orleans, Louisiana',
+  nyc: 'New York, New York',
+  philly: 'Philadelphia, Pennsylvania',
+  pdx: 'Portland, Oregon',
+  sf: 'San Francisco, California',
+  slc: 'Salt Lake City, Utah',
+  vegas: 'Las Vegas, Nevada',
+};
+
+const nicknameFor = (query: string): string | undefined => {
+  const key = query.trim().toLowerCase();
+  return Object.hasOwn(NICKNAMES, key) ? NICKNAMES[key] : undefined;
+};
+
+/** Two letters match too much to be worth a search, unless they're a city's nickname. */
+export const isPlaceSearch = (query: string) => query.trim().length >= 3 || nicknameFor(query) !== undefined;
+
+interface PhotonResult {
+  features: PhotonFeature[];
+}
+
 export async function searchPlaces(
-  query: string,
+  typed: string,
   near: [lng: number, lat: number] | null,
   signal?: AbortSignal,
 ): Promise<Place[]> {
-  const params = new URLSearchParams({ q: query, limit: '6', lang: 'en' });
+  const query = nicknameFor(typed) ?? typed;
+  const params = new URLSearchParams({ q: query, limit: '8', lang: 'en' });
   if (near) {
     // Rounded: enough to prefer nearby results without sharing an exact position.
     params.set('lon', near[0].toFixed(0));
     params.set('lat', near[1].toFixed(0));
   }
-  const body = await getJson<{ features: PhotonFeature[] }>(`${PHOTON_URL}?${params}`, signal);
+  // Nearby streets outrank cities ("oakl" finds only Oak Lanes), so cities are asked for separately.
+  // Districts bring in places like Brooklyn.
+  const [cities, anything] = await Promise.all([
+    getJson<PhotonResult>(`${PHOTON_URL}?${params}&layer=city&layer=district`, signal).catch(() => ({ features: [] })),
+    getJson<PhotonResult>(`${PHOTON_URL}?${params}`, signal),
+  ]);
+  return mergePlaces(query, toPlaces(cities.features), toPlaces(anything.features));
+}
+
+const MAX_CITIES = 3;
+const MAX_PLACES = 5;
+
+/** Cities whose names fit what was typed come first, then everything else. */
+export function mergePlaces(query: string, cities: Place[], others: Place[]): Place[] {
+  const simplify = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim().replace(/^st\.? /, 'saint ');
+  const typed = simplify(query.split(',')[0]);
+  const fitting = cities
+    .filter(({ name }) => simplify(name).startsWith(typed) || `${typed} `.startsWith(`${simplify(name)} `))
+    .slice(0, MAX_CITIES);
+  const ids = new Set(fitting.map((p) => p.id));
+  return [...fitting, ...others.filter((p) => !ids.has(p.id))].slice(0, MAX_PLACES);
+}
+
+function toPlaces(features: PhotonFeature[]): Place[] {
   const seen = new Set<string>();
   const places: Place[] = [];
-  for (const { geometry, properties: p } of body.features) {
+  for (const { geometry, properties: p } of features) {
     const street = [p.housenumber, p.street].filter(Boolean).join(' ');
     const name = p.name ?? street;
     if (!name) continue;
@@ -153,7 +203,7 @@ export async function searchPlaces(
       bounds: e && [e[0], e[3], e[2], e[1]],
     });
   }
-  return places.slice(0, 4);
+  return places;
 }
 
 /** Roughly where this connection is, or null if that isn't known to at least a city. */

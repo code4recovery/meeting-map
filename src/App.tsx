@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Ban, ChevronLeft, Heart, ListFilter, LoaderCircle, LocateFixed, MapPin, Search, X } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { fetchMeetings, fetchTypes, lookUpIpLocation, searchPlaces, type Day, type Meeting, type Place, type Program } from './api';
+import { fetchMeetings, fetchTypes, isPlaceSearch, lookUpIpLocation, searchPlaces, type Day, type Meeting, type Place, type Program } from './api';
 import { MeetingDetail } from './components/MeetingDetail';
 import { MeetingList } from './components/MeetingList';
 import { MeetingMap, type MapHandle, type View } from './components/MeetingMap';
@@ -159,9 +159,9 @@ export function App() {
   const placesQuery = useQuery({
     queryKey: ['places', placeText],
     queryFn: ({ signal }) => searchPlaces(placeText, closeEnough ? view.center : null, signal),
-    enabled: !saved && placeText.length >= 3,
+    enabled: !saved && isPlaceSearch(placeText),
   });
-  const places = !saved && query.trim().length >= 3 ? (placesQuery.data ?? []) : [];
+  const places = !saved && isPlaceSearch(query) ? (placesQuery.data ?? []) : [];
 
   /* ---------- Actions ---------- */
 

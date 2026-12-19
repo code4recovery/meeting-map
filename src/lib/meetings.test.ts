@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseIpLocation, type Meeting } from '../api';
+import { isPlaceSearch, mergePlaces, parseIpLocation, type Meeting, type Place } from '../api';
 import { assumeEnglish, clockIn, filterMeetings, inView, listedTypes, meetingStatus, nextMeeting, safeUrl, snapBbox, toggleAttendance, toGeoJson, toSections, typeNameMap } from './meetings';
 
 const make = (m: Partial<Meeting>): Meeting => ({
@@ -124,4 +124,17 @@ it('counts meetings with no spoken language listed as English', () => {
   expect(assumeEnglish(make({})).types).toEqual(['EN']);
   expect(listedTypes(make({ types: ['O', 'EN'] }))).toEqual(['O']);
   expect(listedTypes(make({ types: ['EN', 'S'] }))).toEqual(['EN', 'S']);
+});
+
+it('suggests cities that fit the search before other places', () => {
+  const place = (id: string, name: string): Place => ({ id, name, detail: '', center: [0, 0] });
+  const names = (query: string, cities: Place[], others: Place[]) => mergePlaces(query, cities, others).map((p) => p.name);
+  const lanes = [place('1', 'Oak Lane'), place('2', 'Oakland')];
+  expect(names('oakl', [place('2', 'Oakland'), place('3', 'Oakley')], lanes)).toEqual(['Oakland', 'Oakley', 'Oak Lane']);
+  expect(names('san jose, ca', [place('4', 'San José')], [])).toEqual(['San José']);
+  expect(names('san jose california', [place('4', 'San José')], [])).toEqual(['San José']);
+  expect(names('st. louis', [place('6', 'Saint Louis')], [])).toEqual(['Saint Louis']);
+  expect(names('new york city', [place('7', 'New York')], lanes)[0]).toBe('New York');
+  expect(['nyc', 'LA', 'lo', 'oak'].map(isPlaceSearch)).toEqual([true, true, false, true]);
+  expect(names('oak street', [place('5', 'Oakley')], lanes)).toEqual(['Oak Lane', 'Oakland']);
 });

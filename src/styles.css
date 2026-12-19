@@ -58,7 +58,7 @@ h1:focus { outline: none; }
 .sidebar { grid-column: 1; grid-row: 1; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--line); z-index: 2; }
 .sidebar-body { position: relative; flex: 1; min-height: 0; }
 .browse { height: 100%; display: flex; flex-direction: column; }
-.controls { display: grid; gap: 12px; padding: 16px 16px 12px; }
+.controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px 16px 12px; }
 
 /* Controls */
 .segmented { display: flex; padding: 2px; border-radius: 5px; background: var(--fill); }
@@ -66,7 +66,7 @@ h1:focus { outline: none; }
 .segmented button[aria-pressed='true'] { background: var(--raised); box-shadow: 0 1px 3px rgb(0 0 0 / 0.14); font-weight: 600; }
 
 .search-row { display: flex; gap: 8px; }
-.near-me { padding: 0 12px; font-size: 14px; }
+.near-me { flex: none; padding: 0 12px; font-size: 14px; }
 .spinner { animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .controls .notice { margin: 0; font-size: 13px; }
