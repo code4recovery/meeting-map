@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, ChevronLeft, Heart, ListFilter, LoaderCircle, LocateFixed, MapPin, Search, X } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { fetchMeetings, fetchTypes, isNickname, isPlaceSearch, locatePlace, lookUpIpLocation, searchPlaces, type Day, type Meeting, type Place, type Program } from './api';
+import { fetchMeetings, fetchTypes, isPlaceSearch, locatePlace, lookUpIpLocation, searchPlaces, type Day, type Meeting, type Place, type Program } from './api';
 import { MeetingDetail } from './components/MeetingDetail';
 import { MeetingList } from './components/MeetingList';
 import { MeetingMap, type MapHandle, type View } from './components/MeetingMap';
@@ -198,14 +198,11 @@ export function App() {
   /* ---------- Place search ---------- */
 
   const placeText = useDebounced(query.trim(), 300);
-  const placesOptions = (text: string) => ({
-    queryKey: ['places', text],
-    queryFn: ({ signal }: { signal: AbortSignal }) => searchPlaces(text, closeEnough ? view.center : null, signal),
+  const placesQuery = useQuery({
+    queryKey: ['places', placeText],
+    queryFn: ({ signal }) => searchPlaces(placeText, closeEnough ? view.center : null, signal),
     // Suggestions change with every letter, so a failed one isn't worth another try.
     retry: false,
-  });
-  const placesQuery = useQuery({
-    ...placesOptions(placeText),
     enabled: !saved && isPlaceSearch(placeText),
   });
   const places = !saved && isPlaceSearch(query) ? (placesQuery.data ?? []) : [];
@@ -248,42 +245,25 @@ export function App() {
     (document.activeElement as HTMLElement | null)?.blur();
   }
 
-  /** Looks within 100 km and shows what it finds. If that's nothing, goes to the place it names, if any. */
+  /** Looks for meetings within 100 km, then on other days. Never goes to a place: those have to be picked. */
   async function searchWider() {
-    const typed = query.trim();
-    if (!typed || !view) return;
+    if (!query.trim() || !view) return;
     leaveSaved();
     clearPanels();
     (document.activeElement as HTMLElement | null)?.blur();
     if (mobile) setSnap('half');
-    const unchanged = () => latestQuery.current === query;
-    const fitTo = (found: Meeting[]) =>
-      map.current?.fit(found.filter(hasPin).map((m) => [m.longitude, m.latitude]));
-    let otherDaysFound: Meeting[] = [];
+    const from = wide?.from ?? view;
+    setWideSearch({ query, from });
     try {
-      if (closeEnough && !isNickname(typed)) {
-        const from = wide?.from ?? view;
-        setWideSearch({ query, from });
-        const find = async (onDay: Day) => {
-          const { meetings } = await queryClient.fetchQuery(wideOptions(from, onDay));
-          return filterMeetings(within(meetings, from), { attendance, types, excluded, query }, typeNames);
-        };
-        const found = await find(day);
-        if (!unchanged()) return;
-        if (found.length) return fitTo(found);
-        if (day !== 'any') {
-          otherDaysFound = await find('any');
-          if (!unchanged()) return;
-          // A city's name is in the address of many meetings, so only a meeting's own name comes before a city.
-          if (otherDaysFound.some((m) => m.name.toLowerCase().includes(typed.toLowerCase()))) return fitTo(otherDaysFound);
+      for (const onDay of new Set<Day>([day, 'any'])) {
+        const { meetings } = await queryClient.fetchQuery(wideOptions(from, onDay));
+        if (latestQuery.current !== query) return;
+        const found = filterMeetings(within(meetings, from), { attendance, types, excluded, query }, typeNames);
+        if (found.length) {
+          map.current?.fit(found.filter(hasPin).map((m) => [m.longitude, m.latitude]));
+          return;
         }
       }
-      const match = isPlaceSearch(typed)
-        ? (await queryClient.fetchQuery(placesOptions(typed))).find((p) => p.exact)
-        : undefined;
-      if (!unchanged()) return;
-      if (match) await goTo(match);
-      else if (otherDaysFound.length) fitTo(otherDaysFound);
     } catch {
       // The list shows its own message when meetings can't be loaded.
     }
