@@ -1,7 +1,7 @@
 import {
   AttributionControl,
-  GeolocateControl,
   Map as MapLibre,
+  Marker,
   NavigationControl,
   setWorkerUrl,
   type GeoJSONSource,
@@ -30,7 +30,7 @@ export interface MapHandle {
   jumpTo(center: [number, number], zoom: number): void;
   /** Returns to an earlier view exactly. */
   restore(view: Pick<View, 'center' | 'zoom'>): void;
-  locate(): void;
+  showMe(center: [number, number]): void;
 }
 
 interface Props {
@@ -38,13 +38,13 @@ interface Props {
   initial: Pick<View, 'center' | 'zoom'>;
   data: FeatureCollection<Point>;
   active: [number, number] | null;
+  /** The visitor's own position, once they've shared it. */
+  me: [number, number] | null;
   dark: boolean;
   /** Pixels at the bottom of the map hidden by the mobile sheet. */
   coveredHeight: number;
   onView(view: View): void;
   onPick(key: string): void;
-  onLocate(at: [number, number]): void;
-  onLocateError(): void;
 }
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -148,13 +148,12 @@ function addMeetingLayers(map: MapLibre, dark: boolean) {
 export function MeetingMap(props: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibre | null>(null);
-  const geolocate = useRef<GeolocateControl | null>(null);
   const latest = useRef(props);
   useEffect(() => {
     latest.current = props;
   });
 
-  const { data, active, dark, coveredHeight } = props;
+  const { data, active, me, dark, coveredHeight } = props;
 
   useEffect(() => {
     const { initial } = latest.current;
@@ -171,17 +170,6 @@ export function MeetingMap(props: Props) {
     map.touchZoomRotate.disableRotation();
     map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
-    // Draws the blue dot. Its own button is hidden: the sidebar has "Near me".
-    const control = new GeolocateControl({ trackUserLocation: false });
-    geolocate.current = control;
-    map.addControl(control, 'top-right');
-    control.on('geolocate', ({ coords }) => {
-      const center: [number, number] = [coords.longitude, coords.latitude];
-      // Replaces the control's own move, which ignores the mobile sheet.
-      map.flyTo({ center, zoom: 12, offset: [0, -latest.current.coveredHeight / 2], maxDuration: 1800 });
-      latest.current.onLocate(center);
-    });
-    control.on('error', () => latest.current.onLocateError());
 
     const report = () => reportView(map, latest.current);
     report();
@@ -229,6 +217,15 @@ export function MeetingMap(props: Props) {
     if (mapRef.current) draw(mapRef.current, data, active);
   }, [data, active]);
 
+  useEffect(() => {
+    if (!mapRef.current || !me) return;
+    const element = document.createElement('div');
+    element.className = 'me-dot';
+    element.setAttribute('aria-label', 'Your location');
+    const marker = new Marker({ element }).setLngLat(me).addTo(mapRef.current);
+    return () => void marker.remove();
+  }, [me]);
+
   // Moving the sheet changes how much of the map can be seen.
   useEffect(() => {
     if (mapRef.current) reportView(mapRef.current, latest.current);
@@ -267,10 +264,7 @@ export function MeetingMap(props: Props) {
       },
       jumpTo: (center, zoom) => void mapRef.current?.easeTo({ center, zoom, offset: offset(), duration: 0 }),
       restore: ({ center, zoom }) => void mapRef.current?.jumpTo({ center, zoom }),
-      locate() {
-        // False when the browser has no location support or the user has blocked it.
-        if (!geolocate.current?.trigger()) latest.current.onLocateError();
-      },
+      showMe: (center) => void mapRef.current?.flyTo({ center, zoom: 12, offset: offset(), maxDuration: 1800 }),
     };
   }, []);
 
