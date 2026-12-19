@@ -128,7 +128,7 @@ it('counts meetings with no spoken language listed as English', () => {
 });
 
 it('suggests cities that fit the search before other places', () => {
-  const place = (id: string, name: string): Place => ({ id, name, detail: '', center: [0, 0] });
+  const place = (id: string, name: string): Place => ({ id, name, detail: '' });
   const names = (query: string, cities: Place[], others: Place[]) => mergePlaces(query, cities, others).map((p) => p.name);
   const lanes = [place('1', 'Oak Lane'), place('2', 'Oakland')];
   expect(names('oakl', [place('2', 'Oakland'), place('3', 'Oakley')], lanes)).toEqual(['Oakland', 'Oakley', 'Oak Lane']);
