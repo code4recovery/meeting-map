@@ -6,9 +6,10 @@ import { MeetingDetail } from './components/MeetingDetail';
 import { MeetingList } from './components/MeetingList';
 import { MeetingMap, type MapHandle, type View } from './components/MeetingMap';
 import { TypePanel } from './components/TypePanel';
+import { dayNames, msg, shortDayNames } from './lib/i18n';
 import { useDebounced, useMediaQuery, useNow, usePersistentState } from './lib/hooks';
 import {
-  bboxAround, cleanText, DAYS, distanceMiles, filterMeetings, formatDistance, hasPin, inView, placeBbox, placeKey, snapBbox, toggleAttendance, toGeoJson, toSections, typeNameMap, type Attendance,
+  bboxAround, cleanText, distanceMiles, filterMeetings, formatDistance, hasPin, inView, placeBbox, placeKey, snapBbox, toggleAttendance, toGeoJson, toSections, typeNameMap, type Attendance,
 } from './lib/meetings';
 
 /** Wider than this covers several states: too many meetings to be a useful list. */
@@ -25,7 +26,7 @@ const IP_ZOOM = 10;
 /** Arriving later than this would be a surprise jump rather than a starting point. */
 const IP_TIMEOUT = 4000;
 
-const ATTENDANCE = [['in_person', 'In person'], ['online', 'Online']] as const;
+const ATTENDANCE = [['in_person', msg.inPerson], ['online', msg.online]] as const;
 
 type Snap = 'peek' | 'half' | 'full';
 const SNAPS: Snap[] = ['peek', 'half', 'full'];
@@ -370,14 +371,14 @@ export function App() {
                     setPlace(null);
                   }}
                   onFocus={() => mobile && setSnap('full')}
-                  placeholder="City, address, meeting"
-                  aria-label="Search for a place or a meeting"
+                  placeholder={msg.searchPlaceholder}
+                  aria-label={msg.searchLabel}
                   enterKeyHint="search"
                   autoComplete="off"
                   spellCheck={false}
                 />
                 {query && (
-                  <button type="button" className="icon-button" aria-label="Clear search" onClick={clearSearch}>
+                  <button type="button" className="icon-button" aria-label={msg.clearSearch} onClick={clearSearch}>
                     <X size={16} aria-hidden />
                   </button>
                 )}
@@ -391,21 +392,21 @@ export function App() {
                 {locating === 'busy'
                   ? <LoaderCircle size={16} className="spinner" aria-hidden />
                   : <LocateFixed size={16} aria-hidden />}
-                Near me
+                {msg.nearMe}
               </button>
             </div>
             {locating === 'failed' && (
               <p className="notice" role="alert">
-                Your location isn’t available. Allow location access in your browser, or search for your city.
+                {msg.locationUnavailable}
               </p>
             )}
-            <div className="days" role="group" aria-label="Day">
-              {DAYS.map((_, i) => (today + i) % 7).map((d) => (
-                <button key={d} aria-pressed={!saved && d === day} aria-label={DAYS[d]} onClick={() => { leaveSaved(); setDay(d); }}>
-                  {d === today ? 'Today' : DAYS[d].slice(0, 3)}
+            <div className="days" role="group" aria-label={msg.day}>
+              {dayNames.map((_, i) => (today + i) % 7).map((d) => (
+                <button key={d} aria-pressed={!saved && d === day} aria-label={dayNames[d]} onClick={() => { leaveSaved(); setDay(d); }}>
+                  {d === today ? msg.todayShort : shortDayNames[d]}
                 </button>
               ))}
-              <button aria-pressed={!saved && day === 'any'} onClick={() => { leaveSaved(); setDay('any'); }}>Any</button>
+              <button aria-pressed={!saved && day === 'any'} onClick={() => { leaveSaved(); setDay('any'); }}>{msg.anyDay}</button>
             </div>
             <div className="filters">
               {ATTENDANCE.map(([id, label]) => {
@@ -425,8 +426,8 @@ export function App() {
                 <button
                   className={`button compact${saved ? ' on' : ''}`}
                   aria-pressed={saved}
-                  aria-label={`Saved meetings, ${favoriteList.length}`}
-                  title="Saved meetings"
+                  aria-label={msg.savedCount(favoriteList.length)}
+                  title={msg.savedMeetings}
                   onClick={() => (saved ? leaveSaved() : showSaved())}
                 >
                   <Heart size={18} fill={saved ? 'currentColor' : 'none'} aria-hidden /> {favoriteList.length}
@@ -434,8 +435,8 @@ export function App() {
               )}
               <button
                 className={`button compact${typeFilterCount && !saved ? ' on' : ''}`}
-                aria-label={typeFilterCount ? `Meeting types, ${typeFilterCount} chosen` : 'Meeting types'}
-                title="Meeting types"
+                aria-label={typeFilterCount ? msg.typesChosen(typeFilterCount) : msg.meetingTypes}
+                title={msg.meetingTypes}
                 onClick={() => { leaveSaved(); setShowTypes(true); if (mobile) setSnap('full'); }}
               >
                 <ListFilter size={18} aria-hidden /> {typeFilterCount > 0 && typeFilterCount}
@@ -444,14 +445,14 @@ export function App() {
             {!saved && (typeFilterCount > 0 || program === 'MA') && (
               <div className="chips">
                 {program === 'MA' && (
-                  <button onClick={() => setProgram('AA')} aria-label="Remove filter Marijuana Anonymous">
-                    Marijuana Anonymous <X size={13} aria-hidden />
+                  <button onClick={() => setProgram('AA')} aria-label={msg.removeFilter(msg.programs.MA)}>
+                    {msg.programs.MA} <X size={13} aria-hidden />
                   </button>
                 )}
                 {types.map((t) => (
                   <button
                     key={t}
-                    aria-label={`Remove filter ${typeNames.get(t) ?? t}`}
+                    aria-label={msg.removeFilter(typeNames.get(t) ?? t)}
                     onClick={() => setTypeFilters(types.filter((x) => x !== t), excluded)}
                   >
                     {typeNames.get(t) ?? t} <X size={13} aria-hidden />
@@ -461,7 +462,7 @@ export function App() {
                   <button
                     key={t}
                     className="excluded"
-                    aria-label={`Stop excluding ${typeNames.get(t) ?? t}`}
+                    aria-label={msg.stopExcluding(typeNames.get(t) ?? t)}
                     onClick={() => setTypeFilters(types, excluded.filter((x) => x !== t))}
                   >
                     <Ban size={14} aria-hidden /> {typeNames.get(t) ?? t} <X size={13} aria-hidden />
@@ -472,7 +473,7 @@ export function App() {
           </div>
 
           {places.length > 0 && (
-            <ul className="places" aria-label="Places">
+            <ul className="places" aria-label={msg.places}>
               {places.map((p) => (
                 <li key={p.id}>
                   <button onClick={() => goTo(p)}>
@@ -486,14 +487,14 @@ export function App() {
 
           {place ? (
             <div className="summary">
-              <button className="button back" onClick={() => setPlace(null)}><ChevronLeft size={18} aria-hidden /> All meetings</button>
+              <button className="button back" onClick={() => setPlace(null)}><ChevronLeft size={18} aria-hidden /> {msg.allMeetings}</button>
               <strong>{cleanText(visible[0]?.location) || visible[0]?.formatted_address}</strong>
             </div>
           ) : (
             !saved && (closeEnough || wide) && listQuery.data && (
               <p className="summary" role="status">
-                {visible.length.toLocaleString()} {visible.length === 1 ? 'meeting' : 'meetings'} {wide ? `within ${formatDistance(WIDE_MILES)}` : 'in this area'}
-                {listQuery.data.truncated && (wide ? '. Pick one day to see them all.' : '. Zoom in to see them all.')}
+                {wide ? msg.withinDistance(visible.length, formatDistance(WIDE_MILES)) : msg.inThisArea(visible.length)}
+                {listQuery.data.truncated && `. ${wide ? msg.pickDayForAll : msg.zoomForAll}`}
               </p>
             )
           )}
@@ -553,8 +554,8 @@ export function App() {
       return (
         <>
           <Heart size={26} aria-hidden />
-          <h2>No saved meetings</h2>
-          <p>Tap the heart on any meeting to keep it here. Saved meetings stay on this device.</p>
+          <h2>{msg.noSaved}</h2>
+          <p>{msg.noSavedHelp}</p>
         </>
       );
     }
@@ -562,27 +563,27 @@ export function App() {
       return (
         <>
           <MapPin size={26} aria-hidden />
-          <h2>Where are you looking?</h2>
-          <p>Search for a city or address, choose Near me, or zoom in on the map.</p>
+          <h2>{msg.whereLooking}</h2>
+          <p>{msg.whereLookingHelp}</p>
         </>
       );
     }
     if (listQuery.isError) {
       return (
         <>
-          <h2>Meetings couldn’t be loaded</h2>
-          <p>The meeting service didn’t respond. Check your connection and try again.</p>
-          <button className="button" onClick={() => listQuery.refetch()}>Try again</button>
+          <h2>{msg.loadFailed}</h2>
+          <p>{msg.loadFailedHelp}</p>
+          <button className="button" onClick={() => listQuery.refetch()}>{msg.tryAgain}</button>
         </>
       );
     }
-    if (loading) return <p>Loading meetings…</p>;
+    if (loading) return <p>{msg.loading}</p>;
     return (
       <>
-        <h2>No meetings match</h2>
-        <p>Try another day, a wider area, or fewer filters.</p>
+        <h2>{msg.noMatch}</h2>
+        <p>{msg.noMatchHelp}</p>
         {query.trim() && !wide && (
-          <button className="button" onClick={() => void searchWider()}>Search within {formatDistance(WIDE_MILES)}</button>
+          <button className="button" onClick={() => void searchWider()}>{msg.searchWithin(formatDistance(WIDE_MILES))}</button>
         )}
         {(typeFilterCount > 0 || query || attendance !== 'all') && (
           <button
@@ -593,7 +594,7 @@ export function App() {
               clearSearch();
             }}
           >
-            Clear filters
+            {msg.clearFilters}
           </button>
         )}
       </>
@@ -626,7 +627,7 @@ function Sidebar({ mobile, snap, onSnap, children }: {
       {mobile && (
         <button
           className="handle"
-          aria-label={snap === 'full' ? 'Collapse panel' : 'Expand panel'}
+          aria-label={snap === 'full' ? msg.collapsePanel : msg.expandPanel}
           onPointerDown={(e: PointerEvent) => {
             e.currentTarget.setPointerCapture(e.pointerId);
             drag.current = { y: e.clientY, height: sheetHeight(snap), moved: false };
