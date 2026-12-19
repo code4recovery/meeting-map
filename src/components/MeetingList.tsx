@@ -2,7 +2,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { Heart, Video } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
 import type { Meeting } from '../api';
-import { cleanText, distanceMiles, formatDistance, formatTime, isOnlineOnly, meetingStatus, nextMeeting, type Section, type Status } from '../lib/meetings';
+import { cleanText, distanceMiles, formatDistance, formatTime, isOnlineOnly, listedTypes, meetingStatus, nextMeeting, type Section, type Status } from '../lib/meetings';
 
 interface Props {
   sections: Section[];
@@ -83,7 +83,7 @@ function Row({
   meeting: m, typeNames, selectedId, isFavorite, onToggleFavorite, onSelect, onHover, from, now,
 }: Omit<Props, 'sections' | 'resetKey'> & { meeting: Meeting }) {
   const miles = from && distanceMiles(m, from);
-  const types = (m.types ?? []).flatMap((t) => typeNames.get(t) ?? []);
+  const types = listedTypes(m).flatMap((t) => typeNames.get(t) ?? []);
   const where = isOnlineOnly(m) ? 'Online' : shortPlace(cleanText(m.location), m.formatted_address ?? '');
   return (
     <div
