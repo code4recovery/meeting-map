@@ -144,6 +144,7 @@ h1:focus { outline: none; }
 /* Detail and type panels */
 .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--panel); }
 .overlay-bar { display: flex; align-items: center; justify-content: space-between; padding: 16px 12px 8px 16px; }
+.overlay-tools { display: flex; }
 .overlay-bar h1 { font-size: 20px; }
 .back { gap: 4px; padding: 0 14px 0 9px; font-size: 14px; }
 .summary .back { margin-bottom: 8px; }
@@ -155,6 +156,9 @@ h1:focus { outline: none; }
 .overlay-foot .button { width: 100%; }
 .actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 16px 0; }
 .button.full { width: 100%; }
+/* Equal halves, or one full row for a button alone. Longer names in other languages wrap onto a second row. */
+.side-by-side { display: flex; flex-wrap: wrap; gap: 8px; }
+.side-by-side .button { flex: 1 1 calc(50% - 4px); min-width: min-content; padding: 0 10px; }
 .calendar-options { overflow: hidden; border: 1px solid var(--line); border-radius: 5px; }
 .calendar-options > * { display: flex; align-items: center; width: 100%; min-height: var(--tap); padding: 0 13px; color: var(--accent); font-weight: 500; text-align: left; text-decoration: none; }
 .calendar-options > * + * { border-top: 1px solid var(--divider); }
