@@ -153,9 +153,9 @@ h1:focus { outline: none; }
 .when .status { display: inline; margin-left: 8px; font-size: 14px; }
 .overlay-foot { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 .overlay-foot .button { width: 100%; }
-.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
-.actions .button { flex: 1; }
-.calendar-options { flex-basis: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 5px; }
+.actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 16px 0; }
+.button.full { width: 100%; }
+.calendar-options { overflow: hidden; border: 1px solid var(--line); border-radius: 5px; }
 .calendar-options > * { display: flex; align-items: center; width: 100%; min-height: var(--tap); padding: 0 13px; color: var(--accent); font-weight: 500; text-align: left; text-decoration: none; }
 .calendar-options > * + * { border-top: 1px solid var(--divider); }
 .calendar-options > *:hover { background: var(--hover); }
@@ -164,6 +164,7 @@ h1:focus { outline: none; }
 .tags li { padding: 3px 10px; border-radius: 13px; background: var(--fill); font-size: 13px; }
 article section { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 article section h2 { margin-bottom: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.others { margin-top: 8px; }
 .others li + li { border-top: 1px solid var(--divider); }
 .others button { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px; width: calc(100% + 16px); margin: 0 -8px; padding: 10px 8px; border-radius: 5px; text-align: left; }
 .others button:hover { background: var(--hover); }

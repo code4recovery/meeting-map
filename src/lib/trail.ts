@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Meeting } from '../api';
 import { msg } from './i18n';
-import { meetingPath } from './links';
+import { meetingPath, siteUrl } from './links';
 import { cleanText } from './meetings';
 
 interface Entry {
@@ -32,8 +32,7 @@ export function useTrail() {
   useEffect(() => {
     document.title = shown ? `${cleanText(shown.name)} · ${msg.title}` : msg.title;
     // Some browsers share this address instead of the one in the address bar.
-    const canonical = document.querySelector<HTMLLinkElement>('link[rel=canonical]');
-    if (canonical) canonical.href = new URL(shown ? meetingPath(shown) : '/', canonical.href).href;
+    document.querySelector('link[rel=canonical]')?.setAttribute('href', siteUrl(shown));
   }, [shown]);
 
   /** Replacing is for a meeting opened from its own link: the address is already there. */
