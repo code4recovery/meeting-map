@@ -58,6 +58,8 @@ h1:focus { outline: none; }
 .sidebar { grid-column: 1; grid-row: 1; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--line); z-index: 2; }
 .sidebar-body { position: relative; flex: 1; min-height: 0; }
 .browse { height: 100%; display: flex; flex-direction: column; }
+/* Behind a meeting or the type list, where a sliver of it could show at the edge. Keeps its scroll position. */
+.browse[inert] { visibility: hidden; }
 .controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px 16px 12px; }
 
 /* Controls */
