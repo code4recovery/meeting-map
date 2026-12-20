@@ -189,7 +189,7 @@ export function App() {
         const untouched = !at || (Math.abs(at.zoom - START.zoom) < 0.01 && Math.abs(at.center[0] - START.center[0]) < 0.01);
         if (center && untouched && !latestQuery.current && !abort.signal.aborted) map.current?.jumpTo(center, IP_ZOOM);
       })
-      .catch(() => {}); // Optional: the visitor can still search or use Near me.
+      .catch(() => {}); // Optional: the visitor can still search or use Nearby.
     return () => abort.abort();
   }, [initialView]);
 
@@ -312,7 +312,7 @@ export function App() {
     if (next.zoom >= MIN_ZOOM && !saved) setSavedView({ center: next.center, zoom: next.zoom });
   }
 
-  /** Near me is a toggle: the second press takes the dot off the map and forgets the position. */
+  /** Nearby is a toggle: the second press takes the dot off the map and forgets the position. */
   function toggleNearMe() {
     if (locating === 'busy') return;
     if (location) {
