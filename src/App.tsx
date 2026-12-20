@@ -8,6 +8,8 @@ import { MeetingMap, type MapHandle, type View } from './components/MeetingMap';
 import { TypePanel } from './components/TypePanel';
 import { dayNames, msg } from './lib/i18n';
 import { useDebounced, useKeyboardHeight, useMediaQuery, useNow, usePersistentState } from './lib/hooks';
+import { findLinked, parseMeetingLink, pickLinked } from './lib/links';
+import { useTrail } from './lib/trail';
 import {
   bboxAround, cleanText, distanceMiles, filterMeetings, formatDistance, hasPin, inView, placeBbox, placeKey, snapBbox, toGeoJson, toSections, typeNameMap, type Attendance,
 } from './lib/meetings';
@@ -21,6 +23,8 @@ const NO_TYPES = new Map<string, string>();
 
 /** How far pressing Enter searches from the middle of the map: 100 km. */
 const WIDE_MILES = 62.1;
+/** How close to start when opening a link to a meeting: its neighborhood. */
+const LINK_ZOOM = 12;
 /** An IP address only places someone within a metro area, so show about that much. */
 const IP_ZOOM = 10;
 /** Arriving later than this would be a surprise jump rather than a starting point. */
@@ -47,14 +51,16 @@ export function App() {
   const [day, setDay] = useState<Day>(() => new Date().getDay());
   const [query, setQuery] = useState('');
   const [saved, setSaved] = useState(false);
-  // The meetings opened one from another, so Back retraces them. The last one is showing.
-  const [trail, setTrail] = useState<Meeting[]>([]);
+  const { trail, go: setTrail, back } = useTrail();
   const selected = trail.at(-1) ?? null;
   const setSelected = (meeting: Meeting | null) => setTrail(meeting ? [meeting] : []);
+  // Set when the page was opened from a link to a meeting.
+  const [link] = useState(() => (trail.length ? null : parseMeetingLink(location.search)));
+  const [linkProblem, setLinkProblem] = useState<'missing' | 'failed' | null>(null);
   const [place, setPlace] = useState<string | null>(null);
   const [hovered, setHovered] = useState<Meeting | null>(null);
   const [showTypes, setShowTypes] = useState(false);
-  const [location, setLocation] = useState<[number, number] | null>(null);
+  const [myLocation, setMyLocation] = useState<[number, number] | null>(null);
   const [locating, setLocating] = useState<'idle' | 'busy' | 'failed'>('idle');
   const [snap, setSnap] = useState<Snap>('half');
 
@@ -128,7 +134,7 @@ export function App() {
   const pool = saved ? favoriteList : otherDays ? weekMatches : base;
   const visible = useMemo(() => (place ? pool.filter((m) => hasPin(m) && placeKey(m) === place) : pool), [pool, place]);
   // From the visitor when they've shared where they are, otherwise from the middle of the area they're looking at.
-  const near = location ?? wide?.from.center ?? view?.center ?? null;
+  const near = myLocation ?? wide?.from.center ?? view?.center ?? null;
   const sections = useMemo(() => toSections(visible, saved || otherDays ? 'any' : day, now, near, mobile), [visible, saved, otherDays, day, now, near, mobile]);
   const typeCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -173,7 +179,8 @@ export function App() {
   /* ---------- Starting point ---------- */
 
   // A remembered spot wins. Otherwise start near the visitor's IP address, unless they move first.
-  const [initialView] = useState(() => (savedView && savedView.zoom >= MIN_ZOOM ? savedView : START));
+  const [initialView] = useState(() =>
+    link ? { center: link.at, zoom: LINK_ZOOM } : savedView && savedView.zoom >= MIN_ZOOM ? savedView : START);
   const latestView = useRef(view);
   const latestQuery = useRef(query);
   useEffect(() => {
@@ -193,6 +200,37 @@ export function App() {
     return () => abort.abort();
   }, [initialView]);
 
+  // A saved meeting opens right away. Others are looked up where the link says they are.
+  useEffect(() => {
+    if (!link) return;
+    const abort = new AbortController();
+    const open = (meeting: Meeting) => {
+      setTrail([meeting], 'replace');
+      if (hasPin(meeting)) map.current?.showPoint([meeting.longitude, meeting.latitude]);
+    };
+    const favorite = pickLinked(Object.values(favorites), link);
+    if (favorite) {
+      open(favorite);
+      return;
+    }
+    findLinked(link, program === 'MA' ? ['MA', 'AA'] : ['AA', 'MA'], abort.signal).then(
+      (found) => {
+        // Someone who has opened another meeting meanwhile has moved on.
+        if (abort.signal.aborted || !parseMeetingLink(location.search) || history.state?.trail) return;
+        if (!found) {
+          setLinkProblem('missing');
+          setTrail([], 'replace');
+          return;
+        }
+        setProgram(found.program);
+        open(found.meeting);
+      },
+      () => !abort.signal.aborted && setLinkProblem('failed'),
+    );
+    return () => abort.abort();
+    // Once, when the page opens.
+  }, [link]);
+
   /* ---------- Place search ---------- */
 
   const placeText = useDebounced(query.trim(), 300);
@@ -211,6 +249,7 @@ export function App() {
 
   function select(meeting: Meeting) {
     setSelected(meeting);
+    setLinkProblem(null);
     setHovered(null);
     setShowTypes(false);
     if (mobile) setSnap('half');
@@ -276,6 +315,7 @@ export function App() {
 
   function clearPanels() {
     setSelected(null);
+    setLinkProblem(null);
     setPlace(null);
     setShowTypes(false);
   }
@@ -315,8 +355,8 @@ export function App() {
   /** Nearby is a toggle: the second press takes the dot off the map and forgets the position. */
   function toggleNearMe() {
     if (locating === 'busy') return;
-    if (location) {
-      setLocation(null);
+    if (myLocation) {
+      setMyLocation(null);
       return;
     }
     leaveSaved();
@@ -331,7 +371,7 @@ export function App() {
       ({ coords }) => {
         const at: [number, number] = [coords.longitude, coords.latitude];
         setLocating('idle');
-        setLocation(at);
+        setMyLocation(at);
         if (mobile) setSnap('half');
         map.current?.showMe(at);
       },
@@ -360,7 +400,7 @@ export function App() {
         initial={initialView}
         data={geojson}
         active={active}
-        me={location}
+        me={myLocation}
         dark={dark}
         coveredHeight={coveredHeight}
         onView={changeView}
@@ -401,8 +441,8 @@ export function App() {
                 )}
               </form>
               <button
-                className={`button near-me${location ? ' on' : ''}`}
-                aria-pressed={location !== null}
+                className={`button near-me${myLocation ? ' on' : ''}`}
+                aria-pressed={myLocation !== null}
                 aria-busy={locating === 'busy'}
                 onClick={toggleNearMe}
               >
@@ -418,6 +458,11 @@ export function App() {
               </p>
             )}
             {/* Safari leaves the outline on a list after a tap, so phones let go of it once something is chosen. */}
+            {linkProblem && (
+              <p className="notice" role="alert">
+                {linkProblem === 'missing' ? msg.linkMissing : msg.loadFailedHelp}
+              </p>
+            )}
             <div className="filters">
               <select
                 className={`button compact${saved ? ' off' : ''}`}
@@ -529,7 +574,7 @@ export function App() {
               onToggleFavorite={toggleFavorite}
               onSelect={select}
               onHover={mobile ? () => {} : setHovered}
-              from={location}
+              from={myLocation}
               now={now}
               resetKey={[saved, day, place, text, attendance, types, excluded.join('-'), program, wide !== null, otherDays, ...(saved || wide || !view ? [] : [view.center, view.zoom, loaded.length])].join('|')}
             />
@@ -560,7 +605,7 @@ export function App() {
             typeNames={typeNames}
             favorite={selected.id in favorites}
             now={now}
-            onBack={() => setTrail(trail.slice(0, -1))}
+            onBack={back}
             onToggleFavorite={() => toggleFavorite(selected)}
             onShowOnMap={() => hasPin(selected) && map.current?.showPoint([selected.longitude, selected.latitude], true)}
           />
