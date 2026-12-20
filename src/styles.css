@@ -2,6 +2,7 @@
   color-scheme: light dark;
   --panel: #fff;
   --fill: #f0f0f2;
+  --fill-hover: #e4e4e8;
   --raised: #fff;
   --hover: #f6f6f8;
   --line: #e4e4e8;
@@ -24,6 +25,7 @@
   :root {
     --panel: #1c1c1f;
     --fill: #2c2c31;
+    --fill-hover: #38383f;
     --raised: #4b4b53;
     --hover: #26262a;
     --line: #35353b;
@@ -88,6 +90,8 @@ h1:focus { outline: none; }
 .filters select.off { color: var(--muted); }
 .filters .button { min-width: calc(var(--tap) + 6px); gap: 5px; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: var(--tap); padding: 0 16px; border-radius: 5px; background: var(--fill); color: var(--text); font-weight: 600; text-decoration: none; white-space: nowrap; }
+/* Not on touch screens, where it would stick after a tap. */
+@media (hover: hover) { .button:hover { background-color: var(--fill-hover); } }
 .button.primary { background: var(--accent); color: var(--on-accent); }
 .button.compact { padding: 0 12px; font-size: 14px; }
 .button.on { background: var(--accent-soft); color: var(--accent); }
