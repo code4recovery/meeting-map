@@ -41,7 +41,6 @@ export interface Meeting {
   group?: string;
   district?: string;
   website?: string;
-  data_freshness_days?: number | null;
 }
 
 export interface MeetingType {
