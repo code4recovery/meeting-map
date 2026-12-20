@@ -351,6 +351,8 @@ export function App() {
   );
   const covered = selected !== null || showTypes;
   const loading = !saved && (listQuery.isFetching || (checkWeek && weekQuery.isFetching));
+  // Pressing search asks for meetings, so places make way for them, unless there are none.
+  const showingResults = wide !== null && (loading || visible.length > 0);
   const today = now.getDay();
 
   return (
@@ -489,7 +491,7 @@ export function App() {
             )}
           </div>
 
-          {places.length > 0 && (
+          {places.length > 0 && !showingResults && (
             <ul className="places" aria-label={msg.places}>
               {places.map((p) => (
                 <li key={p.id}>
