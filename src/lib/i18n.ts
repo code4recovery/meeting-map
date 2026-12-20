@@ -110,8 +110,6 @@ const en = {
   callIn: 'Call in',
   addToCalendar: 'Add to calendar',
   otherCalendars: 'Apple, Outlook or other',
-  stale: (days: number) =>
-    `This meeting hasn’t appeared in its source listing for ${days} days. Check that it’s still running before you go.`,
   location: 'Location',
   approximate: 'Only an approximate location is listed.',
   jumpToLocation: 'Jump to location',
@@ -210,8 +208,6 @@ const es: Messages = {
   callIn: 'Unirse por teléfono',
   addToCalendar: 'Añadir al calendario',
   otherCalendars: 'Apple, Outlook u otro',
-  stale: (days) =>
-    `Esta reunión no aparece en su listado de origen desde hace ${days} días. Confirma que sigue activa antes de ir.`,
   location: 'Lugar',
   approximate: 'Solo se indica una ubicación aproximada.',
   jumpToLocation: 'Ver en el mapa',
@@ -308,8 +304,6 @@ const fr: Messages = {
   callIn: 'Rejoindre par téléphone',
   addToCalendar: 'Ajouter au calendrier',
   otherCalendars: 'Apple, Outlook ou autre',
-  stale: (days) =>
-    `Cette réunion n’apparaît plus dans sa liste d’origine depuis ${days} jours. Vérifiez qu’elle a toujours lieu avant de vous déplacer.`,
   location: 'Lieu',
   approximate: 'Seul un emplacement approximatif est indiqué.',
   jumpToLocation: 'Voir sur la carte',

@@ -6,9 +6,6 @@ import { dayNames, locale, msg, shortDayNames } from '../lib/i18n';
 import { cleanText, directionsUrl, formatTime, hasPin, isOnlineOnly, listedTypes, meetingStatus, safeUrl } from '../lib/meetings';
 import { FavoriteButton, StatusLabel } from './MeetingList';
 
-/** Feeds refresh daily, so a longer gap means the meeting may have been delisted. */
-const STALE_DAYS = 14;
-
 interface Props {
   meeting: Meeting;
   /** Everything else held at the same place, all week. */
@@ -35,7 +32,6 @@ export function MeetingDetail({
   const name = cleanText(m.name);
   const group = cleanText(m.group);
   const inPerson = !isOnlineOnly(m);
-  const stale = m.data_freshness_days != null && m.data_freshness_days > STALE_DAYS;
 
   return (
     <article className="overlay" aria-label={name}>
@@ -67,12 +63,6 @@ export function MeetingDetail({
           )}
           <AddToCalendar key={m.id} meeting={m} />
         </div>
-
-        {stale && (
-          <p className="notice">
-            {msg.stale(m.data_freshness_days!)}
-          </p>
-        )}
 
         {types.length > 0 && <ul className="tags">{types.map((t) => <li key={t}>{t}</li>)}</ul>}
 
