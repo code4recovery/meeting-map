@@ -14,6 +14,12 @@ export function meetingPath(m: Meeting): string {
   return `/?meeting=${m.id}-${encodeURIComponent(slug)}&at=${m.latitude.toFixed(4)},${m.longitude.toFixed(4)}`;
 }
 
+/** The full address, always on the main site: the same pages are served from others too. Null for the home page. */
+export function siteUrl(m: Meeting | null): string {
+  const canonical = document.querySelector<HTMLLinkElement>('link[rel=canonical]');
+  return new URL(m ? meetingPath(m) : '/', canonical?.href ?? location.origin).href;
+}
+
 export function parseMeetingLink(search: string): MeetingLink | null {
   const params = new URLSearchParams(search);
   const [, id, slug] = /^(\d+)(?:-(.*))?$/.exec(params.get('meeting') ?? '') ?? [];

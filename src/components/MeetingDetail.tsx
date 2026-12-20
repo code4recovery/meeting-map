@@ -1,8 +1,9 @@
-import { CalendarPlus, ChevronLeft, ExternalLink, MapPin, Navigation, Phone, Video } from 'lucide-react';
+import { CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, MapPin, Navigation, Phone, Share, Video } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Meeting } from '../api';
 import { googleCalendarUrl, toEvent, toIcs } from '../lib/calendar';
 import { dayNames, locale, msg, shortDayNames } from '../lib/i18n';
+import { siteUrl } from '../lib/links';
 import { cleanText, directionsUrl, formatTime, hasPin, isOnlineOnly, listedTypes, meetingStatus, safeUrl } from '../lib/meetings';
 import { FavoriteButton, StatusLabel } from './MeetingList';
 
@@ -62,6 +63,7 @@ export function MeetingDetail({
             <a className="button" href={`tel:${encodeURIComponent(phone)}`}><Phone size={16} aria-hidden /> {msg.callIn}</a>
           )}
           <AddToCalendar key={m.id} meeting={m} />
+          <ShareButton meeting={m} />
         </div>
 
         {types.length > 0 && <ul className="tags">{types.map((t) => <li key={t}>{t}</li>)}</ul>}
@@ -98,33 +100,59 @@ export function MeetingDetail({
             )}
           </section>
         )}
-        {others.length > 0 && (
-          <section>
-            <h2>{msg.othersHere(others.length)}</h2>
-            <ul className="others">
-              {others.map((other) => (
-                <li key={other.id}>
-                  <button onClick={() => onSelect(other)}>
-                    <span className="row-time">
-                      {other.day == null ? msg.byAppointmentShort : shortDayNames[other.day]}
-                      <br />
-                      {other.time && formatTime(other.time)}
-                    </span>
-                    <span>
-                      <span className="row-name">{cleanText(other.name)}</span>
-                      <span className="row-meta">{listedTypes(other).flatMap((t) => typeNames.get(t) ?? []).join(', ')}</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        {others.length > 0 && <Others meetings={others} typeNames={typeNames} onSelect={onSelect} />}
         {m.updated && (
           <p className="muted small">{msg.updated(new Date(m.updated).toLocaleDateString(locale, { dateStyle: 'medium' }))}</p>
         )}
       </div>
     </article>
+  );
+}
+
+function Others({ meetings, typeNames, onSelect }: Pick<Props, 'typeNames' | 'onSelect'> & { meetings: Meeting[] }) {
+  const [open, setOpen] = useState(false);
+  const Chevron = open ? ChevronDown : ChevronRight;
+  return (
+    <section>
+      <button className="button full" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Chevron size={18} aria-hidden /> {msg.othersHere(meetings.length)}
+      </button>
+      {open && (
+        <ul className="others">
+          {meetings.map((other) => (
+            <li key={other.id}>
+              <button onClick={() => onSelect(other)}>
+                <span className="row-time">
+                  {other.day == null ? msg.byAppointmentShort : shortDayNames[other.day]}
+                  <br />
+                  {other.time && formatTime(other.time)}
+                </span>
+                <span>
+                  <span className="row-name">{cleanText(other.name)}</span>
+                  <span className="row-meta">{listedTypes(other).flatMap((t) => typeNames.get(t) ?? []).join(', ')}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Only where the device has a share sheet: phones, and Safari on a Mac. */
+function ShareButton({ meeting: m }: { meeting: Meeting }) {
+  if (!('share' in navigator)) return null;
+  const when = m.day == null ? [] : [dayNames[m.day], m.time && formatTime(m.time)];
+  const text = [cleanText(m.name), ...when].filter(Boolean).join(', ');
+  return (
+    <button
+      className="button"
+      // Closing the sheet without sharing counts as an error.
+      onClick={() => void navigator.share({ title: cleanText(m.name), text, url: siteUrl(m) }).catch(() => {})}
+    >
+      <Share size={16} aria-hidden /> {msg.share}
+    </button>
   );
 }
 
