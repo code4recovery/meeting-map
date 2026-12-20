@@ -24,6 +24,7 @@ The site is hosted on Cloudflare Pages, which builds `main` and every pull reque
 - `src/lib/i18n.ts`: all interface text in English, Spanish and French, plus meeting type names. The type checker
   flags missing translations, except for type names, which fall back to English.
 - `src/components/MeetingMap.tsx`: MapLibre map and its light and dark colors.
+- `src/lib/links.ts` and `src/lib/trail.ts`: each meeting's own address, and the browser's Back button.
 - `src/App.tsx`: state and layout.
 
 Meetings load for the visible area, snapped to a grid so small pans reuse the cache. Types, attendance, program,
@@ -42,6 +43,7 @@ map position and saved meetings are kept in `localStorage`, on the device only.
 ## API requests that would help
 
 - `GET /meetings?ids=1,2,3`, to refresh saved meetings (today they refresh only when their area is viewed).
+- `GET /meetings/{id}`, to open links to a meeting. Today links carry its location, and the area around it is searched.
 - `program` on each meeting, so programs can be shown together.
 - Curated names for auto-discovered types. Codes like `TPC` and `PRMS` are hidden for now.
 - Text search (`q=`), to find a meeting by name anywhere. Pressing Enter covers 100 km by loading every meeting there.
