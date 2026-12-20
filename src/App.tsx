@@ -7,7 +7,7 @@ import { MeetingList } from './components/MeetingList';
 import { MeetingMap, type MapHandle, type View } from './components/MeetingMap';
 import { TypePanel } from './components/TypePanel';
 import { dayNames, msg, shortDayNames } from './lib/i18n';
-import { useDebounced, useMediaQuery, useNow, usePersistentState } from './lib/hooks';
+import { useDebounced, useKeyboardHeight, useMediaQuery, useNow, usePersistentState } from './lib/hooks';
 import {
   bboxAround, cleanText, distanceMiles, filterMeetings, formatDistance, hasPin, inView, placeBbox, placeKey, snapBbox, toggleAttendance, toGeoJson, toSections, typeNameMap, type Attendance,
 } from './lib/meetings';
@@ -626,6 +626,7 @@ function Sidebar({ mobile, snap, onSnap, children }: {
   mobile: boolean; snap: Snap; onSnap(snap: Snap): void; children: React.ReactNode;
 }) {
   const [dragHeight, setDragHeight] = useState<number | null>(null);
+  const keyboard = useKeyboardHeight();
   const drag = useRef<{ y: number; height: number; moved: boolean } | null>(null);
 
   function end() {
@@ -641,7 +642,7 @@ function Sidebar({ mobile, snap, onSnap, children }: {
   return (
     <aside
       className={`sidebar${dragHeight !== null ? ' dragging' : ''}`}
-      style={mobile ? { height: dragHeight ?? sheetHeight(snap) } : undefined}
+      style={mobile ? { height: dragHeight ?? sheetHeight(snap), paddingBottom: keyboard } : undefined}
     >
       {mobile && (
         <button
