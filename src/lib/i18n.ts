@@ -37,7 +37,7 @@ const en = {
   searchPlaceholder: 'City, address, meeting',
   searchLabel: 'Search for a place or a meeting',
   clearSearch: 'Clear search',
-  nearMe: 'Near me',
+  nearMe: 'Nearby',
   locationUnavailable: 'Your location isn’t available. Allow location access in your browser, or search for your city.',
   places: 'Places',
 
@@ -93,7 +93,7 @@ const en = {
   noSaved: 'No saved meetings',
   noSavedHelp: 'Tap the heart on any meeting to keep it here. Saved meetings stay on this device.',
   whereLooking: 'Where are you looking?',
-  whereLookingHelp: 'Search for a city or address, choose Near me, or zoom in on the map.',
+  whereLookingHelp: 'Search for a city or address, choose Nearby, or zoom in on the map.',
   loadFailed: 'Meetings couldn’t be loaded',
   loadFailedHelp: 'The meeting service didn’t respond. Check your connection and try again.',
   tryAgain: 'Try again',
