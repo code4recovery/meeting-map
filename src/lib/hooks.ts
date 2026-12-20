@@ -50,3 +50,31 @@ export function useMediaQuery(query: string): boolean {
   }, [query]);
   return matches;
 }
+
+/**
+ * The height covered by an on-screen keyboard. Opening one makes phones scroll the page to lift the text field above it,
+ * but our panel moves the field up too, so together they take it out of view. The page stays put: only the panel scrolls.
+ */
+export function useKeyboardHeight(): number {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const update = () => {
+      // Someone zoomed in has to be able to move around.
+      if (viewport.scale > 1.01) return setHeight(0);
+      const covered = Math.round(innerHeight - viewport.height);
+      setHeight(covered > 100 ? covered : 0);
+      if (scrollY > 0 || viewport.offsetTop > 0) scrollTo(0, 0);
+    };
+    viewport.addEventListener('resize', update);
+    viewport.addEventListener('scroll', update);
+    addEventListener('scroll', update);
+    return () => {
+      viewport.removeEventListener('resize', update);
+      viewport.removeEventListener('scroll', update);
+      removeEventListener('scroll', update);
+    };
+  }, []);
+  return height;
+}
