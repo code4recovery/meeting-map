@@ -1,12 +1,14 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Heart, Video } from 'lucide-react';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Meeting } from '../api';
 import { dayNames, formatNumber, msg } from '../lib/i18n';
 import { cleanText, distanceMiles, formatDistance, formatTime, isOnlineOnly, listedTypes, meetingStatus, nextMeeting, type Section, type Status } from '../lib/meetings';
 
 interface Props {
   sections: Section[];
+  /** On phones the search and filters above scroll away with the list, to leave room for meetings. */
+  scrollsWithPage: boolean;
   typeNames: Map<string, string>;
   selectedId: number | null;
   isFavorite(id: number): boolean;
@@ -31,8 +33,12 @@ function sectionTitle({ kind, day }: Section): string {
   }
 }
 
-export function MeetingList({ sections, resetKey, ...row }: Props) {
-  const scroller = useRef<HTMLDivElement>(null);
+export function MeetingList({ sections, scrollsWithPage, resetKey, ...row }: Props) {
+  const list = useRef<HTMLDivElement>(null);
+  const scroller = () => (scrollsWithPage ? list.current?.parentElement : list.current) ?? null;
+  // How much there is above the list in whatever scrolls. It changes with suggestions and filter chips.
+  const [above, setAbove] = useState(0);
+  useLayoutEffect(() => setAbove(scrollsWithPage ? list.current!.offsetTop : 0));
   const items = useMemo(
     () =>
       sections.flatMap((s): Item[] => [
@@ -43,7 +49,8 @@ export function MeetingList({ sections, resetKey, ...row }: Props) {
   );
   const virtualizer = useVirtualizer({
     count: items.length,
-    getScrollElement: () => scroller.current,
+    getScrollElement: scroller,
+    scrollMargin: above,
     estimateSize: (i) => (items[i].kind === 'header' ? 38 : 84),
     getItemKey: (i) => {
       const item = items[i];
@@ -57,12 +64,12 @@ export function MeetingList({ sections, resetKey, ...row }: Props) {
     const index = items.findIndex((item) => item.kind === 'meeting' && item.meeting === next);
     // Index 1 is the first meeting: show the heading above it too.
     if (index > 1) virtualizer.scrollToIndex(index, { align: 'start' });
-    else scroller.current?.scrollTo({ top: 0 });
+    else scroller()?.scrollTo({ top: 0 });
     // Only when the list itself changes: not every minute, and not while someone is reading.
   }, [resetKey]);
 
   return (
-    <div className="list" ref={scroller}>
+    <div className="list" ref={list}>
       <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
         {virtualizer.getVirtualItems().map(({ index, key, start }) => {
           const item = items[index];
@@ -73,7 +80,7 @@ export function MeetingList({ sections, resetKey, ...row }: Props) {
               data-index={index}
               // Between meetings only: section headings already separate the groups.
               className={`list-item${item.kind === 'meeting' && items[index + 1]?.kind === 'meeting' ? ' divided' : ''}`}
-              style={{ transform: `translateY(${start}px)` }}
+              style={{ transform: `translateY(${start - above}px)` }}
             >
               {item.kind === 'header' ? (
                 <h2 className="section-title">
@@ -92,7 +99,7 @@ export function MeetingList({ sections, resetKey, ...row }: Props) {
 
 function Row({
   meeting: m, typeNames, selectedId, isFavorite, onToggleFavorite, onSelect, onHover, from, now,
-}: Omit<Props, 'sections' | 'resetKey'> & { meeting: Meeting }) {
+}: Omit<Props, 'sections' | 'scrollsWithPage' | 'resetKey'> & { meeting: Meeting }) {
   const miles = from && distanceMiles(m, from);
   const types = listedTypes(m).flatMap((t) => typeNames.get(t) ?? []);
   const where = isOnlineOnly(m) ? msg.online : shortPlace(cleanText(m.location), m.formatted_address ?? '');

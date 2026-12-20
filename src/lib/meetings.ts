@@ -250,6 +250,8 @@ export function toSections(
   now: Date,
   /** Meetings at the same time are ordered by distance from here. Those without a place come last. */
   near: [lng: number, lat: number] | null = null,
+  /** List meetings it's too late to walk into with the earlier ones, so the next meeting comes first. */
+  nextFirst = false,
 ): Section[] {
   const today = now.getDay();
   const days: Meeting[][] = DAYS.map(() => []);
@@ -257,7 +259,7 @@ export function toSections(
   const unscheduled: Meeting[] = [];
   for (const m of meetings) {
     if (m.day == null) unscheduled.push(m);
-    else if (m.day === today && meetingStatus(m, now)?.kind === 'past') past.push(m);
+    else if (m.day === today && (meetingStatus(m, now)?.kind === 'past' || (nextFirst && tooLate(m, now)))) past.push(m);
     else days[m.day]?.push(m);
   }
   const distances = new Map(near ? meetings.map((m) => [m, distanceMiles(m, near) ?? Infinity]) : []);
@@ -280,12 +282,16 @@ export function toSections(
 /** How late you can be and still reasonably walk in. */
 const GRACE_MINUTES = 10;
 
+/** For a meeting held today. */
+const tooLate = (m: Meeting, now: Date) =>
+  Boolean(m.time) && toMinutes(m.time!) < clockIn(m.timezone, now).minutes - GRACE_MINUTES;
+
 /** The first meeting that hasn't started yet, or started within the grace period. */
 export function nextMeeting(sections: Section[], now: Date): Meeting | undefined {
   for (const { kind, meetings } of sections) {
     if (kind === 'past') continue;
     if (kind !== 'today') return meetings[0];
-    const next = meetings.find((m) => !m.time || toMinutes(m.time) >= clockIn(m.timezone, now).minutes - GRACE_MINUTES);
+    const next = meetings.find((m) => !tooLate(m, now));
     if (next) return next;
   }
 }

@@ -131,7 +131,7 @@ export function App() {
   const visible = useMemo(() => (place ? pool.filter((m) => hasPin(m) && placeKey(m) === place) : pool), [pool, place]);
   // From the visitor when they've shared where they are, otherwise from the middle of the area they're looking at.
   const near = location ?? wide?.from.center ?? view?.center ?? null;
-  const sections = useMemo(() => toSections(visible, saved || otherDays ? 'any' : day, now, near), [visible, saved, otherDays, day, now, near]);
+  const sections = useMemo(() => toSections(visible, saved || otherDays ? 'any' : day, now, near, mobile), [visible, saved, otherDays, day, now, near, mobile]);
   const typeCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const m of base) for (const t of new Set(m.types)) counts.set(t, (counts.get(t) ?? 0) + 1);
@@ -521,6 +521,7 @@ export function App() {
           {visible.length > 0 ? (
             <MeetingList
               sections={sections}
+              scrollsWithPage={mobile}
               typeNames={typeNames}
               selectedId={selected?.id ?? null}
               isFavorite={(id) => id in favorites}

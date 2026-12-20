@@ -77,6 +77,14 @@ describe('time', () => {
     expect(ids([-74, 40.7])).toEqual([4, 3, 2, 1]);
     expect(ids()).toEqual([4, 1, 2, 3]);
   });
+  it('can list meetings it’s too late for with the earlier ones', () => {
+    const running = make({ id: 1, time: '13:00:00', end_time: '14:30:00' });
+    const justStarted = make({ id: 2, time: '13:20:00', end_time: '14:30:00' });
+    const kinds = (nextFirst: boolean) =>
+      toSections([running, justStarted], 6, now, null, nextFirst).map((s) => [s.kind, s.meetings.map((m) => m.id)]);
+    expect(kinds(true)).toEqual([['today', [2]], ['past', [1]]]);
+    expect(kinds(false)).toEqual([['today', [1, 2]]]);
+  });
   it('puts finished meetings last', () => {
     const sections = toSections([make({ id: 1 }), make({ id: 2, time: '20:00:00' })], 6, now);
     expect(sections.map((s) => [s.kind, s.meetings[0].id])).toEqual([['today', 2], ['past', 1]]);
