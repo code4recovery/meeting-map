@@ -25,7 +25,7 @@ export function MeetingDetail({
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), [m.id]);
 
-  const types = (m.types ?? []).flatMap((t) => typeNames.get(t) ?? []);
+  const types = (m.types ?? []).flatMap((t) => typeNames.get(t) ?? []).sort((a, b) => a.localeCompare(b, locale));
   const joinUrl = safeUrl(m.conference_url);
   const website = safeUrl(m.website);
   const phone = m.conference_phone?.replace(/[^\d+,#*]/g, '');
