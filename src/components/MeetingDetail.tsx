@@ -38,7 +38,10 @@ export function MeetingDetail({
     <article className="overlay" aria-label={name}>
       <header className="overlay-bar">
         <button className="button back" onClick={onBack}><ChevronLeft size={18} aria-hidden /> {msg.back}</button>
-        <FavoriteButton active={favorite} name={name} onClick={onToggleFavorite} />
+        <div className="overlay-tools">
+          <ShareButton meeting={m} />
+          <FavoriteButton active={favorite} name={name} onClick={onToggleFavorite} />
+        </div>
       </header>
       <div className="overlay-scroll">
         <h1 ref={heading} tabIndex={-1}>{name}</h1>
@@ -54,16 +57,19 @@ export function MeetingDetail({
               <Navigation size={16} aria-hidden /> {msg.directions}
             </a>
           )}
-          {joinUrl && (
-            <a className={`button${inPerson ? '' : ' primary'}`} href={joinUrl} target="_blank" rel="noreferrer">
-              <Video size={16} aria-hidden /> {msg.joinOnline}
-            </a>
-          )}
-          {phone && (
-            <a className="button" href={`tel:${encodeURIComponent(phone)}`}><Phone size={16} aria-hidden /> {msg.callIn}</a>
+          {(joinUrl || phone) && (
+            <div className="side-by-side">
+              {joinUrl && (
+                <a className={`button${inPerson ? '' : ' primary'}`} href={joinUrl} target="_blank" rel="noreferrer">
+                  <Video size={16} aria-hidden /> {msg.joinOnline}
+                </a>
+              )}
+              {phone && (
+                <a className="button" href={`tel:${encodeURIComponent(phone)}`}><Phone size={16} aria-hidden /> {msg.callIn}</a>
+              )}
+            </div>
           )}
           <AddToCalendar key={m.id} meeting={m} />
-          <ShareButton meeting={m} />
         </div>
 
         {types.length > 0 && <ul className="tags">{types.map((t) => <li key={t}>{t}</li>)}</ul>}
@@ -147,11 +153,13 @@ function ShareButton({ meeting: m }: { meeting: Meeting }) {
   const text = [cleanText(m.name), ...when].filter(Boolean).join(', ');
   return (
     <button
-      className="button"
+      className="icon-button"
+      aria-label={msg.share}
+      title={msg.share}
       // Closing the sheet without sharing counts as an error.
       onClick={() => void navigator.share({ title: cleanText(m.name), text, url: siteUrl(m) }).catch(() => {})}
     >
-      <Share size={16} aria-hidden /> {msg.share}
+      <Share size={18} aria-hidden />
     </button>
   );
 }
