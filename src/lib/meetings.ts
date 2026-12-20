@@ -4,16 +4,6 @@ import { lang, languageName, locale as uiLocale, msg, typeName } from './i18n';
 
 export type Attendance = 'all' | 'in_person' | 'online';
 
-/**
- * The result of pressing one of the two attendance toggles. Both on means all
- * meetings. The last one on can't be turned off.
- */
-export function toggleAttendance(current: Attendance, pressed: 'in_person' | 'online', isOn: boolean): Attendance {
-  const other = pressed === 'in_person' ? 'online' : 'in_person';
-  if (isOn) return current === 'all' ? other : current;
-  return current === other ? 'all' : current;
-}
-
 export interface Filters {
   attendance: Attendance;
   /** A meeting must have all of these. */

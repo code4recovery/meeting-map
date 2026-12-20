@@ -43,11 +43,9 @@ const en = {
 
   day: 'Day',
   today: 'Today',
-  /** Must fit a narrow button. */
-  todayShort: 'Today',
   tomorrow: 'Tomorrow',
   earlierToday: 'Earlier today',
-  anyDay: 'Any',
+  anyDay: 'Any day',
   byAppointment: 'By appointment',
   byAppointmentShort: 'By appt.',
   timeVaries: 'Time varies',
@@ -55,8 +53,11 @@ const en = {
   inProgress: 'In progress',
   inMinutes: (n: number) => `In ${n} min`,
 
+  attendance: 'Attendance',
   inPerson: 'In person',
   online: 'Online',
+  /** Follows the two choices above it in a list. */
+  anyAttendance: 'Any',
   alsoOnline: 'Also online',
 
   savedMeetings: 'Saved meetings',
@@ -145,10 +146,9 @@ const es: Messages = {
 
   day: 'Día',
   today: 'Hoy',
-  todayShort: 'Hoy',
   tomorrow: 'Mañana',
   earlierToday: 'Más temprano hoy',
-  anyDay: 'Todos',
+  anyDay: 'Cualquier día',
   byAppointment: 'Con cita previa',
   byAppointmentShort: 'Con cita',
   timeVaries: 'Horario variable',
@@ -156,8 +156,10 @@ const es: Messages = {
   inProgress: 'En curso',
   inMinutes: (n) => `En ${n} min`,
 
+  attendance: 'Modalidad',
   inPerson: 'Presencial',
   online: 'En línea',
+  anyAttendance: 'Cualquiera',
   alsoOnline: 'También en línea',
 
   savedMeetings: 'Reuniones guardadas',
@@ -242,10 +244,9 @@ const fr: Messages = {
 
   day: 'Jour',
   today: 'Aujourd’hui',
-  todayShort: 'Auj.',
   tomorrow: 'Demain',
   earlierToday: 'Plus tôt aujourd’hui',
-  anyDay: 'Tous',
+  anyDay: 'Tous les jours',
   byAppointment: 'Sur rendez-vous',
   byAppointmentShort: 'Sur RDV',
   timeVaries: 'Heure variable',
@@ -253,8 +254,10 @@ const fr: Messages = {
   inProgress: 'En cours',
   inMinutes: (n) => `Dans ${n} min`,
 
+  attendance: 'Participation',
   inPerson: 'En personne',
   online: 'En ligne',
+  anyAttendance: 'Toutes',
   alsoOnline: 'Aussi en ligne',
 
   savedMeetings: 'Réunions enregistrées',

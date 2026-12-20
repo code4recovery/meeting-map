@@ -6,10 +6,10 @@ import { MeetingDetail } from './components/MeetingDetail';
 import { MeetingList } from './components/MeetingList';
 import { MeetingMap, type MapHandle, type View } from './components/MeetingMap';
 import { TypePanel } from './components/TypePanel';
-import { dayNames, msg, shortDayNames } from './lib/i18n';
+import { dayNames, msg } from './lib/i18n';
 import { useDebounced, useKeyboardHeight, useMediaQuery, useNow, usePersistentState } from './lib/hooks';
 import {
-  bboxAround, cleanText, distanceMiles, filterMeetings, formatDistance, hasPin, inView, placeBbox, placeKey, snapBbox, toggleAttendance, toGeoJson, toSections, typeNameMap, type Attendance,
+  bboxAround, cleanText, distanceMiles, filterMeetings, formatDistance, hasPin, inView, placeBbox, placeKey, snapBbox, toGeoJson, toSections, typeNameMap, type Attendance,
 } from './lib/meetings';
 
 /** Wider than this covers several states: too many meetings to be a useful list. */
@@ -25,8 +25,6 @@ const WIDE_MILES = 62.1;
 const IP_ZOOM = 10;
 /** Arriving later than this would be a surprise jump rather than a starting point. */
 const IP_TIMEOUT = 4000;
-
-const ATTENDANCE = [['in_person', msg.inPerson], ['online', msg.online]] as const;
 
 type Snap = 'peek' | 'half' | 'full';
 const SNAPS: Snap[] = ['peek', 'half', 'full'];
@@ -419,28 +417,29 @@ export function App() {
                 {msg.locationUnavailable}
               </p>
             )}
-            <div className="days" role="group" aria-label={msg.day}>
-              {dayNames.map((_, i) => (today + i) % 7).map((d) => (
-                <button key={d} aria-pressed={!saved && d === day} aria-label={dayNames[d]} onClick={() => { leaveSaved(); setDay(d); }}>
-                  {d === today ? msg.todayShort : shortDayNames[d]}
-                </button>
-              ))}
-              <button aria-pressed={!saved && day === 'any'} onClick={() => { leaveSaved(); setDay('any'); }}>{msg.anyDay}</button>
-            </div>
+            {/* Safari leaves the outline on a list after a tap, so phones let go of it once something is chosen. */}
             <div className="filters">
-              {ATTENDANCE.map(([id, label]) => {
-                const on = !saved && (attendance === id || attendance === 'all');
-                return (
-                  <button
-                    key={id}
-                    className={`button compact wide${on ? ' on' : ''}`}
-                    aria-pressed={on}
-                    onClick={() => { leaveSaved(); setAttendance(toggleAttendance(attendance, id, on)); }}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
+              <select
+                className={`button compact${saved ? ' off' : ''}`}
+                aria-label={msg.day}
+                value={day}
+                onChange={(e) => { leaveSaved(); setDay(e.target.value === 'any' ? 'any' : Number(e.target.value)); if (mobile) e.target.blur(); }}
+              >
+                {dayNames.map((_, i) => (today + i) % 7).map((d) => (
+                  <option key={d} value={d}>{d === today ? msg.today : dayNames[d]}</option>
+                ))}
+                <option value="any">{msg.anyDay}</option>
+              </select>
+              <select
+                className={`button compact${saved ? ' off' : ''}`}
+                aria-label={msg.attendance}
+                value={attendance}
+                onChange={(e) => { leaveSaved(); setAttendance(e.target.value as Attendance); if (mobile) e.target.blur(); }}
+              >
+                <option value="in_person">{msg.inPerson}</option>
+                <option value="online">{msg.online}</option>
+                <option value="all">{msg.anyAttendance}</option>
+              </select>
               {(saved || favoriteList.length > 0) && (
                 <button
                   className={`button compact${saved ? ' on' : ''}`}
