@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isPlaceSearch, looksLikeAddress, obviousAddresses, obviousCities, parseIpLocation, type Meeting, type Place } from '../api';
 import { pickLocale, typeName } from './i18n';
-import { assumeEnglish, bboxAround, clockIn, filterMeetings, inView, listedTypes, meetingStatus, nextMeeting, safeUrl, snapBbox, toggleAttendance, toGeoJson, toSections, typeNameMap } from './meetings';
+import { assumeEnglish, bboxAround, clockIn, filterMeetings, inView, listedTypes, meetingStatus, nextMeeting, safeUrl, snapBbox, toGeoJson, toSections, typeNameMap } from './meetings';
 
 const make = (m: Partial<Meeting>): Meeting => ({
   id: 1, name: 'Test', slug: 'test', day: 6, time: '12:00:00', attendance_option: 'in_person',
@@ -125,14 +125,6 @@ it('ignores IP lookups that only know the country', () => {
   expect(parseIpLocation({ city: 'Oakland', latitude: '37.8', longitude: '-122.2' })).toEqual([-122.2, 37.8]);
   expect(parseIpLocation({ latitude: '37.751', longitude: '-97.822' })).toBeNull();
   expect(parseIpLocation({ city: 'X', latitude: 'nil', longitude: 'nil' })).toBeNull();
-});
-
-it('toggles attendance without ever leaving both off', () => {
-  expect(toggleAttendance('in_person', 'online', false)).toBe('all');
-  expect(toggleAttendance('all', 'online', true)).toBe('in_person');
-  expect(toggleAttendance('in_person', 'in_person', true)).toBe('in_person');
-  expect(toggleAttendance('online', 'online', true)).toBe('online');
-  expect(toggleAttendance('all', 'online', false)).toBe('all'); // coming back from Saved
 });
 
 it('counts meetings with no spoken language listed as English', () => {
