@@ -59,7 +59,7 @@ export function App() {
   const selected = trail.at(-1) ?? null;
   const setSelected = (meeting: Meeting | null) => setTrail(meeting ? [meeting] : []);
   // Set when the page was opened from a link to a meeting.
-  const [link] = useState(() => (trail.length ? null : parseMeetingLink(location.search)));
+  const [link] = useState(() => (trail.length ? null : parseMeetingLink(location)));
   const [linkProblem, setLinkProblem] = useState<'missing' | 'failed' | null>(null);
   const [place, setPlace] = useState<string | null>(shared?.place ?? null);
   const [hovered, setHovered] = useState<Meeting | null>(null);
@@ -185,7 +185,7 @@ export function App() {
 
   // A remembered spot wins. Otherwise start near the visitor's IP address, unless they move first.
   const [initialView] = useState(() =>
-    link ? { center: link.at, zoom: LINK_ZOOM } : shared ? { area: shared.area, minZoom: MIN_ZOOM } : savedView && savedView.zoom >= MIN_ZOOM ? savedView : START);
+    link?.at ? { center: link.at, zoom: LINK_ZOOM } : shared ? { area: shared.area, minZoom: MIN_ZOOM } : savedView && savedView.zoom >= MIN_ZOOM ? savedView : START);
   const latestView = useRef(view);
   const latestQuery = useRef(query);
   useEffect(() => {
@@ -205,13 +205,16 @@ export function App() {
     return () => abort.abort();
   }, [initialView]);
 
-  // A saved meeting opens right away. Others are looked up where the link says they are.
+  // A saved meeting opens right away. Others are looked up.
   useEffect(() => {
     if (!link) return;
     const abort = new AbortController();
     const open = (meeting: Meeting) => {
       setTrail([meeting], 'replace');
-      if (hasPin(meeting)) map.current?.showPoint([meeting.longitude, meeting.latitude]);
+      if (!hasPin(meeting)) return;
+      const at: [number, number] = [meeting.longitude, meeting.latitude];
+      if (link.at) map.current?.showPoint(at);
+      else map.current?.jumpTo(at, LINK_ZOOM);
     };
     const favorite = pickLinked(Object.values(favorites), link);
     if (favorite) {
@@ -221,7 +224,7 @@ export function App() {
     findLinked(link, program === 'MA' ? ['MA', 'AA'] : ['AA', 'MA'], abort.signal).then(
       (found) => {
         // Someone who has opened another meeting meanwhile has moved on.
-        if (abort.signal.aborted || !parseMeetingLink(location.search) || history.state?.trail) return;
+        if (abort.signal.aborted || !parseMeetingLink(location) || history.state?.trail) return;
         if (!found) {
           setLinkProblem('missing');
           setTrail([], 'replace');
