@@ -1,10 +1,10 @@
-import { CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, MapPin, Navigation, Phone, Share, Video } from 'lucide-react';
+import { CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Mail, MapPin, Navigation, Phone, Share, Video } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Meeting } from '../api';
 import { googleCalendarUrl, toEvent, toIcs } from '../lib/calendar';
 import { dayNames, locale, msg, shortDayNames } from '../lib/i18n';
 import { siteUrl } from '../lib/links';
-import { cleanText, directionsUrl, formatTime, hasPin, isOnlineOnly, listedTypes, meetingStatus, safeUrl } from '../lib/meetings';
+import { cleanText, directionsUrl, emailUrl, formatTime, hasPin, isOnlineOnly, listedTypes, meetingStatus, phoneUrl, safeUrl } from '../lib/meetings';
 import { FavoriteButton, StatusLabel } from './MeetingList';
 
 interface Props {
@@ -32,6 +32,10 @@ export function MeetingDetail({
   const phone = m.conference_phone?.replace(/[^\d+,#*]/g, '');
   const name = cleanText(m.name);
   const group = cleanText(m.group);
+  const entity = cleanText(m.entity);
+  const entityUrl = safeUrl(m.entity_url);
+  const entityEmail = emailUrl(m.entity_email);
+  const entityPhone = phoneUrl(m.entity_phone);
   const inPerson = !isOnlineOnly(m);
 
   return (
@@ -81,8 +85,13 @@ export function MeetingDetail({
             <p>{m.formatted_address}</p>
             {m.approximate === 'yes' && <p className="muted">{msg.approximate}</p>}
             <Text>{m.location_notes}</Text>
-            {hasPin(m) && (
-              <button className="text-button" onClick={onShowOnMap}><MapPin size={15} aria-hidden /> {msg.jumpToLocation}</button>
+            {(hasPin(m) || others.length > 0) && (
+              <div className="section-actions">
+                {hasPin(m) && (
+                  <button className="button" onClick={onShowOnMap}><MapPin size={16} aria-hidden /> {msg.jumpToLocation}</button>
+                )}
+                {others.length > 0 && <Others meetings={others} typeNames={typeNames} onSelect={onSelect} />}
+              </div>
             )}
           </section>
         )}
@@ -100,18 +109,38 @@ export function MeetingDetail({
             {group && group !== name && <p>{group}</p>}
             {m.district && <p className="muted">{cleanText(m.district)}</p>}
             {website && (
-              <a className="text-button" href={website} target="_blank" rel="noreferrer">
-                <ExternalLink size={15} aria-hidden /> {msg.website}
-              </a>
+              <div className="side-by-side"><WebsiteButton url={website} /></div>
             )}
           </section>
         )}
-        {others.length > 0 && <Others meetings={others} typeNames={typeNames} onSelect={onSelect} />}
-        {m.updated && (
-          <p className="muted small">{msg.updated(new Date(m.updated).toLocaleDateString(locale, { dateStyle: 'medium' }))}</p>
+        {(entity || m.updated) && (
+          <section>
+            {entity && (
+              <>
+                <h2>{msg.providedBy}</h2>
+                <p><strong>{entity}</strong></p>
+                {(entityUrl || entityEmail || entityPhone) && (
+                  <div className="side-by-side">
+                    {entityUrl && <WebsiteButton url={entityUrl} />}
+                    {entityEmail && <a className="button" href={entityEmail}><Mail size={16} aria-hidden /> {msg.email}</a>}
+                    {entityPhone && <a className="button" href={entityPhone}><Phone size={16} aria-hidden /> {msg.phone}</a>}
+                  </div>
+                )}
+              </>
+            )}
+            {m.updated && (
+              <p className="muted small">{msg.updated(new Date(m.updated).toLocaleDateString(locale, { dateStyle: 'medium' }))}</p>
+            )}
+          </section>
         )}
       </div>
     </article>
+  );
+}
+
+function WebsiteButton({ url }: { url: string }) {
+  return (
+    <a className="button" href={url} target="_blank" rel="noreferrer"><ExternalLink size={16} aria-hidden /> {msg.website}</a>
   );
 }
 
@@ -119,8 +148,8 @@ function Others({ meetings, typeNames, onSelect }: Pick<Props, 'typeNames' | 'on
   const [open, setOpen] = useState(false);
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
-    <section>
-      <button className="button full" aria-expanded={open} onClick={() => setOpen(!open)}>
+    <>
+      <button className="button" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Chevron size={18} aria-hidden /> {msg.othersHere(meetings.length)}
       </button>
       {open && (
@@ -142,7 +171,7 @@ function Others({ meetings, typeNames, onSelect }: Pick<Props, 'typeNames' | 'on
           ))}
         </ul>
       )}
-    </section>
+    </>
   );
 }
 

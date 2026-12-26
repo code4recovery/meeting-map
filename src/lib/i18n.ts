@@ -120,7 +120,11 @@ const en = {
   group: 'Group',
   website: 'Website',
   othersHere: (n: number) => `${formatNumber(n)} other ${n === 1 ? 'meeting' : 'meetings'} at this location`,
-  updated: (date: string) => `Listing updated ${date}`,
+  /** A heading, above the service entity's name. */
+  providedBy: 'Listing provided by',
+  email: 'Email',
+  phone: 'Phone',
+  updated: (date: string) => `Updated ${date}`,
 
   expandPanel: 'Expand panel',
   collapsePanel: 'Collapse panel',
@@ -220,7 +224,10 @@ const es: Messages = {
   group: 'Grupo',
   website: 'Sitio web',
   othersHere: (n) => `${formatNumber(n)} ${n === 1 ? 'reunión más' : 'reuniones más'} en este lugar`,
-  updated: (date) => `Información actualizada: ${date}`,
+  providedBy: 'Información proporcionada por',
+  email: 'Correo',
+  phone: 'Teléfono',
+  updated: (date) => `Actualizado: ${date}`,
 
   expandPanel: 'Ampliar panel',
   collapsePanel: 'Contraer panel',
@@ -318,7 +325,10 @@ const fr: Messages = {
   group: 'Groupe',
   website: 'Site web',
   othersHere: (n) => `${formatNumber(n)} ${n <= 1 ? 'autre réunion' : 'autres réunions'} à cet endroit`,
-  updated: (date) => `Fiche mise à jour : ${date}`,
+  providedBy: 'Fiche fournie par',
+  email: 'E-mail',
+  phone: 'Téléphone',
+  updated: (date) => `Mise à jour : ${date}`,
 
   expandPanel: 'Agrandir le panneau',
   collapsePanel: 'Réduire le panneau',

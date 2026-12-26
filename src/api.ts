@@ -41,6 +41,11 @@ export interface Meeting {
   group?: string;
   district?: string;
   website?: string;
+  /** The intergroup, district or area whose listing this came from. The aggregator doesn't send these yet. */
+  entity?: string;
+  entity_url?: string;
+  entity_email?: string;
+  entity_phone?: string;
 }
 
 export interface MeetingType {
