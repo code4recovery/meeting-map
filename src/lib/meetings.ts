@@ -306,6 +306,17 @@ export function cleanText(text: string | undefined): string {
   return (doc.body.textContent ?? '').trim();
 }
 
+export function emailUrl(email: string | undefined): string | undefined {
+  const address = email?.trim();
+  return address && /^[^\s@?&]+@[^\s@?&]+$/.test(address) ? `mailto:${address}` : undefined;
+}
+
+/** For a published number, leaving off any extension. */
+export function phoneUrl(phone: string | undefined): string | undefined {
+  const number = phone?.split(/\s*(?:ext|x|#)/i)[0].replace(/[^\d+]/g, '');
+  return number && number.length >= 7 ? `tel:${number}` : undefined;
+}
+
 export function directionsUrl(m: Meeting): string {
   const destination = encodeURIComponent(m.formatted_address || `${m.latitude},${m.longitude}`);
   return /Mac|iPhone|iPad/.test(navigator.userAgent)

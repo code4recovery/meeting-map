@@ -16,6 +16,7 @@ There is no backend. `dist/` can be hosted anywhere static.
 Branch from `main` and open a pull request. CI runs the tests, type-check and build.
 
 The site is hosted on Cloudflare Pages, which builds `main` and every pull request with `npm run build` and serves `dist`.
+`meeting-map.pages.dev` redirects to the main address, from a script in `index.html`.
 
 ## How it works
 
@@ -44,6 +45,8 @@ map position and saved meetings are kept in `localStorage`, on the device only.
 
 - `GET /meetings?ids=1,2,3`, to refresh saved meetings (today they refresh only when their area is viewed).
 - `GET /meetings/{id}`, to open links to a meeting. Today links carry its location, and the area around it is searched.
+- `entity`, `entity_url`, `entity_email` and `entity_phone` on each meeting, to credit the intergroup, district or area
+  that lists it. The meeting page shows them once they're sent.
 - `program` on each meeting, so programs can be shown together.
 - Curated names for auto-discovered types. Codes like `TPC` and `PRMS` are hidden for now.
 - Text search (`q=`), to find a meeting by name anywhere. Pressing Enter covers 100 km by loading every meeting there.

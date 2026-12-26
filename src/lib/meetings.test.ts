@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isPlaceSearch, looksLikeAddress, obviousAddresses, obviousCities, parseIpLocation, type Meeting, type Place } from '../api';
 import { pickLocale, typeName } from './i18n';
-import { assumeEnglish, bboxAround, clockIn, filterMeetings, inView, listedTypes, meetingStatus, nextMeeting, safeUrl, snapBbox, toGeoJson, toSections, typeNameMap } from './meetings';
+import { assumeEnglish, bboxAround, clockIn, emailUrl, filterMeetings, inView, listedTypes, meetingStatus, nextMeeting, phoneUrl, safeUrl, snapBbox, toGeoJson, toSections, typeNameMap } from './meetings';
 
 const make = (m: Partial<Meeting>): Meeting => ({
   id: 1, name: 'Test', slug: 'test', day: 6, time: '12:00:00', attendance_option: 'in_person',
@@ -198,4 +198,13 @@ it('translates type names, leaving unknown ones alone', () => {
   expect(typeName('Women', 'es')).toBe('Mujeres');
   expect(typeName('Big Book', 'fr')).toBe('Gros Livre');
   expect(typeName('Grapevine', 'es')).toBe('Grapevine');
+});
+
+it('links only usable email addresses and phone numbers', () => {
+  expect(emailUrl(' office@aa-dc.org ')).toBe('mailto:office@aa-dc.org');
+  expect(emailUrl('see website')).toBeUndefined();
+  expect(emailUrl('a@b.org?bcc=c@d.org')).toBeUndefined();
+  expect(phoneUrl('(202) 966-9115 ext. 12')).toBe('tel:2029669115');
+  expect(phoneUrl('+44 20 7833 0022')).toBe('tel:+442078330022');
+  expect(phoneUrl('1-800-ALCOHOL')).toBeUndefined();
 });

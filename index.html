@@ -11,6 +11,12 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <!-- Link previews need full addresses. Update these when the site's address changes. -->
     <link rel="canonical" href="https://meetings.code4recovery.org/" />
+    <script>
+      // Cloudflare also serves the live site here. Its preview addresses (abc123.meeting-map.pages.dev) stay put.
+      if (location.hostname === 'meeting-map.pages.dev') {
+        location.replace('https://meetings.code4recovery.org' + location.pathname + location.search + location.hash);
+      }
+    </script>
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Meeting Finder" />
     <meta property="og:description" content="Find recovery meetings near you, in person or online." />
