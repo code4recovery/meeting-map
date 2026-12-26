@@ -24,7 +24,8 @@ The site is hosted on Cloudflare Pages, which builds `main` and every pull reque
 - `src/lib/meetings.ts`: filtering, sorting, time zones and meeting types. No React, covered by tests.
 - `src/lib/i18n.ts`: all interface text in English, Spanish and French, plus meeting type names. The type checker
   flags missing translations, except for type names, which fall back to English.
-- `src/components/MeetingMap.tsx`: MapLibre map and its light and dark colors.
+- `src/components/MeetingMap.tsx`: MapLibre map and its light and dark colors. Pins are exact places; larger see-through
+  circles are roughly where online meetings are based.
 - `src/lib/links.ts` and `src/lib/trail.ts`: each meeting's own address, the list's address, and the browser's Back button.
 - `src/components/Welcome.tsx`: explains the test to first-time visitors and asks one question. Not security: the
   answer is in the code, and the data is public.

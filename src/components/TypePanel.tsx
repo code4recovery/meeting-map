@@ -10,10 +10,11 @@ interface Props {
   excluded: string[];
   resultCount: number;
   onChange(included: string[], excluded: string[]): void;
+  onClear(): void;
   onClose(): void;
 }
 
-export function TypePanel({ typeNames, counts, included, excluded, resultCount, onChange, onClose }: Props) {
+export function TypePanel({ typeNames, counts, included, excluded, resultCount, onChange, onClear, onClose }: Props) {
   const without = (list: string[], code: string) => list.filter((t) => t !== code);
   // Types nobody offers here are noise, but a chosen one must stay visible so it can be removed.
   const shown = [...typeNames].filter(([code]) => counts.get(code) || included.includes(code) || excluded.includes(code));
@@ -21,7 +22,7 @@ export function TypePanel({ typeNames, counts, included, excluded, resultCount, 
     <section className="overlay" aria-label={msg.meetingTypes}>
       <header className="overlay-bar">
         <h1>{msg.meetingTypes}</h1>
-        {included.length + excluded.length > 0 && <button className="text-button" onClick={() => onChange([], [])}>{msg.clear}</button>}
+        {included.length + excluded.length > 0 && <button className="text-button" onClick={onClear}>{msg.clear}</button>}
       </header>
       <div className="overlay-scroll">
         <p className="muted small">

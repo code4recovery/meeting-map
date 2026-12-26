@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isPlaceSearch, looksLikeAddress, obviousAddresses, obviousCities, parseIpLocation, type Meeting, type Place } from '../api';
 import { pickLocale, typeName } from './i18n';
-import { assumeEnglish, bboxAround, clockIn, emailUrl, filterMeetings, inView, listedTypes, meetingStatus, nextMeeting, phoneUrl, safeUrl, snapBbox, toGeoJson, toSections, typeNameMap } from './meetings';
+import { assumeEnglish, bboxAround, clockIn, emailUrl, filterMeetings, hasMarker, inView, listedTypes, meetingStatus, nextMeeting, phoneUrl, safeUrl, snapBbox, toGeoJson, toSections, typeApplies, typeNameMap } from './meetings';
 
 const make = (m: Partial<Meeting>): Meeting => ({
   id: 1, name: 'Test', slug: 'test', day: 6, time: '12:00:00', attendance_option: 'in_person',
@@ -31,7 +31,8 @@ describe('filterMeetings', () => {
   it('treats a "hybrid" meeting held at "Online Meeting" as online', () => {
     const online = make({ attendance_option: 'hybrid', location: 'Online Meeting' });
     expect(filterMeetings([online], { ...filters, types: [], excluded: [], attendance: 'in_person' }, names)).toEqual([]);
-    expect(toGeoJson([online]).features).toEqual([]);
+    expect(toGeoJson([online]).features).toEqual([]); // no address
+    expect(toGeoJson([{ ...online, formatted_address: 'Dallas, TX, USA' }]).features[0].properties?.pinned).toBe(0);
     expect(toGeoJson([make({ attendance_option: 'hybrid', location: 'Online Banking Hall' })]).features).toHaveLength(1);
   });
   it('counts hybrid meetings as both in person and online', () => {
@@ -97,9 +98,16 @@ describe('map', () => {
     expect(snapBbox([40.62, -74.1, 40.785, -73.9], 11)).toEqual(a);
     expect(a[0] <= 40.61 && a[1] <= -74.11 && a[2] >= 40.79 && a[3] >= -73.91).toBe(true);
   });
-  it('groups pins by place and leaves out online-only meetings', () => {
-    const { features } = toGeoJson([make({}), make({ id: 2 }), make({ id: 3, attendance_option: 'online' })]);
-    expect(features.map((f) => f.properties?.count)).toEqual([2]);
+  it('groups meetings by place, with online-only ones apart', () => {
+    const online = make({ attendance_option: 'online', formatted_address: 'New York, NY, USA' });
+    const { features } = toGeoJson([make({}), make({ attendance_option: 'hybrid' }), online]);
+    expect(features.map((f) => [f.properties?.count, f.properties?.pinned])).toEqual([[2, 2], [1, 0]]);
+  });
+  it('marks online meetings only where a city or neighborhood is known', () => {
+    const shown = (formatted_address?: string) => hasMarker(make({ attendance_option: 'online', formatted_address }));
+    expect(['Seattle, WA, USA', 'Montréal, QC, Canada', 'London, UK'].every(shown)).toBe(true);
+    expect(['USA', 'Connecticut, USA', 'Ontario, Canada', undefined].some(shown)).toBe(false);
+    expect(hasMarker(make({ formatted_address: 'Connecticut, USA' }))).toBe(true);
   });
   it('keeps online meetings wherever the map is', () => {
     expect(inView(make({}), [0, 0, 1, 1])).toBe(false);
@@ -114,6 +122,11 @@ it('hides unexplained type codes but names languages', () => {
     { code: 'ES', name: 'ES', auto_discovered: true },
   ]);
   expect([...map]).toEqual([['O', 'Open'], ['ES', 'Spanish']]);
+});
+
+it('leaves types that need a room out of an online search', () => {
+  expect(['X', 'SM', 'O'].filter((t) => typeApplies(t, 'online'))).toEqual(['O']);
+  expect(['X', 'SM', 'O'].filter((t) => typeApplies(t, 'all'))).toEqual(['X', 'SM', 'O']);
 });
 
 it('only allows web links', () => {

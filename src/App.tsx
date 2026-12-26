@@ -4,14 +4,14 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEve
 import { fetchMeetings, fetchTypes, isPlaceSearch, locatePlace, lookUpIpLocation, searchPlaces, type Day, type Meeting, type Place } from './api';
 import { MeetingDetail } from './components/MeetingDetail';
 import { MeetingList } from './components/MeetingList';
-import { MeetingMap, type MapHandle, type View } from './components/MeetingMap';
+import { MeetingMap, type ActiveMarker, type MapHandle, type View } from './components/MeetingMap';
 import { TypePanel } from './components/TypePanel';
 import { dayNames, msg } from './lib/i18n';
 import { useDebounced, useKeyboardHeight, useMediaQuery, useNow, usePersistentState } from './lib/hooks';
 import { findLinked, isShown, listPath, parseListLink, parseMeetingLink, pickLinked } from './lib/links';
 import { listSearch, useTrail } from './lib/trail';
 import {
-  bboxAround, cleanText, distanceMiles, filterMeetings, formatDistance, hasPin, inView, placeBbox, placeKey, snapBbox, toGeoJson, toSections, typeNameMap, type Attendance,
+  bboxAround, cleanText, distanceMiles, filterMeetings, formatDistance, hasMarker, hasPin, inView, placeBbox, placeKey, snapBbox, toGeoJson, toSections, typeApplies, typeNameMap, type Attendance,
 } from './lib/meetings';
 
 /** Wider than this covers several states: too many meetings to be a useful list. */
@@ -44,8 +44,8 @@ export function App() {
   const [shared] = useState(() => parseListLink(listSearch(), new Date().getDay()));
   // Remembered between visits, on this device only.
   // Types are stored under "AA" from when other programs could be chosen, so nobody loses theirs.
-  const [{ AA: types }, setTypes] = usePersistentState('mf.types', NO_CHOICE, shared ? () => ({ AA: shared.types }) : undefined);
-  const [{ AA: excluded }, setExcluded] = usePersistentState('mf.excluded', NO_CHOICE, shared ? () => ({ AA: shared.excluded }) : undefined);
+  const [{ AA: allTypes }, setTypes] = usePersistentState('mf.types', NO_CHOICE, shared ? () => ({ AA: shared.types }) : undefined);
+  const [{ AA: allExcluded }, setExcluded] = usePersistentState('mf.excluded', NO_CHOICE, shared ? () => ({ AA: shared.excluded }) : undefined);
   const [attendance, setAttendance] = usePersistentState<Attendance>('mf.attendance', 'in_person', shared ? () => shared.attendance : undefined);
   const [favorites, setFavorites] = usePersistentState<Record<number, Meeting>>('mf.favorites', {});
   const [savedView, setSavedView] = usePersistentState<Pick<View, 'center' | 'zoom'> | null>('mf.view', null);
@@ -72,6 +72,9 @@ export function App() {
   const now = useNow();
   const mobile = useMediaQuery('(max-width: 700px)');
   const dark = useMediaQuery('(prefers-color-scheme: dark)');
+  // Choices that don't apply online are set aside, not lost: someone who needs wheelchair access still does in person.
+  const types = useMemo(() => allTypes.filter((t) => typeApplies(t, attendance)), [allTypes, attendance]);
+  const excluded = useMemo(() => allExcluded.filter((t) => typeApplies(t, attendance)), [allExcluded, attendance]);
   const typeFilterCount = types.length + excluded.length;
 
   /* ---------- Data ---------- */
@@ -104,6 +107,8 @@ export function App() {
   });
   const typeNames = useMemo(() => (typesQuery.data ? typeNameMap(typesQuery.data) : NO_TYPES), [typesQuery.data]);
 
+  const typeChoices = useMemo(() => new Map([...typeNames].filter(([t]) => typeApplies(t, attendance))), [typeNames, attendance]);
+
   const areaMeetings = closeEnough ? (meetingsQuery.data?.meetings ?? NO_MEETINGS) : NO_MEETINGS;
   const wideMeetings = useMemo(
     () => (wide && wideQuery.data ? within(wideQuery.data.meetings, wide.from) : NO_MEETINGS),
@@ -134,7 +139,7 @@ export function App() {
   const otherDays = weekMatches.length > 0;
   const favoriteList = useMemo(() => Object.values(favorites).filter(isShown), [favorites]);
   const pool = saved ? favoriteList : otherDays ? weekMatches : base;
-  const visible = useMemo(() => (place ? pool.filter((m) => hasPin(m) && placeKey(m) === place) : pool), [pool, place]);
+  const visible = useMemo(() => (place ? pool.filter((m) => hasMarker(m) && placeKey(m) === place) : pool), [pool, place]);
   // From the visitor when they've shared where they are, otherwise from the middle of the area they're looking at.
   const near = myLocation ?? wide?.from.center ?? view?.center ?? null;
   const sections = useMemo(() => toSections(visible, saved || otherDays ? 'any' : day, now, near, mobile), [visible, saved, otherDays, day, now, near, mobile]);
@@ -144,11 +149,9 @@ export function App() {
     return counts;
   }, [base]);
   // All loaded matches, not just those in view, so pins are already there when the map is dragged.
-  // Someone looking for online meetings has no use for where the hybrid ones are held.
-  const showPins = saved || attendance !== 'online';
   const geojson = useMemo(
-    () => toGeoJson(!showPins ? NO_MEETINGS : saved ? favoriteList : otherDays ? weekMatches : filterMeetings(loaded, { attendance, types, excluded, query: text }, typeNames)),
-    [showPins, saved, favoriteList, otherDays, weekMatches, loaded, attendance, types, excluded, text, typeNames],
+    () => toGeoJson(saved ? favoriteList : otherDays ? weekMatches : filterMeetings(loaded, { attendance, types, excluded, query: text }, typeNames)),
+    [saved, favoriteList, otherDays, weekMatches, loaded, attendance, types, excluded, text, typeNames],
   );
 
   // The main list holds one day, so a place's full week is loaded when one of its meetings is opened.
@@ -208,10 +211,10 @@ export function App() {
     const abort = new AbortController();
     const open = (meeting: Meeting) => {
       setTrail([meeting], 'replace');
-      if (!hasPin(meeting)) return;
+      if (!hasMarker(meeting)) return;
       const at: [number, number] = [meeting.longitude, meeting.latitude];
       if (link.at) map.current?.showPoint(at);
-      else map.current?.jumpTo(at, LINK_ZOOM);
+      else map.current?.jumpTo(at, hasPin(meeting) ? LINK_ZOOM : IP_ZOOM);
     };
     const favorite = pickLinked(favoriteList, link);
     if (favorite) {
@@ -270,11 +273,11 @@ export function App() {
     setHovered(null);
     setShowTypes(false);
     if (mobile) setSnap('half');
-    if (hasPin(meeting)) map.current?.showPoint([meeting.longitude, meeting.latitude]);
+    if (hasMarker(meeting)) map.current?.showPoint([meeting.longitude, meeting.latitude]);
   }
 
   function pickPlace(key: string) {
-    const here = pool.filter((m) => hasPin(m) && placeKey(m) === key);
+    const here = pool.filter((m) => hasMarker(m) && placeKey(m) === key);
     if (here.length === 0) return;
     if (here.length === 1) {
       setPlace(null);
@@ -314,7 +317,7 @@ export function App() {
         if (latestQuery.current !== query) return;
         const found = filterMeetings(within(meetings, from), { attendance, types, excluded, query }, typeNames);
         if (found.length) {
-          map.current?.fit(found.filter(hasPin).map((m) => [m.longitude, m.latitude]));
+          map.current?.fit(found.filter(hasMarker).map((m) => [m.longitude, m.latitude]));
           return;
         }
       }
@@ -343,7 +346,7 @@ export function App() {
     setQuery('');
     viewBeforeSaved.current = view;
     setSaved(true);
-    map.current?.fit(favoriteList.filter(hasPin).map((m) => [m.longitude, m.latitude]));
+    map.current?.fit(favoriteList.filter(hasMarker).map((m) => [m.longitude, m.latitude]));
   }
 
   /** Using any other control goes back to finding meetings. */
@@ -355,8 +358,15 @@ export function App() {
   }
 
   function setTypeFilters(include: string[], exclude: string[]) {
-    setTypes({ AA: include });
-    setExcluded({ AA: exclude });
+    const setAside = (t: string) => !typeApplies(t, attendance);
+    setTypes({ AA: [...include, ...allTypes.filter(setAside)] });
+    setExcluded({ AA: [...exclude, ...allExcluded.filter(setAside)] });
+    setPlace(null);
+  }
+
+  function clearTypeFilters() {
+    setTypes(NO_CHOICE);
+    setExcluded(NO_CHOICE);
     setPlace(null);
   }
 
@@ -400,9 +410,9 @@ export function App() {
   /* ---------- Render ---------- */
 
   const focus = hovered ?? selected ?? (place ? visible[0] : undefined);
-  const active = useMemo<[number, number] | null>(
-    () => (showPins && focus && hasPin(focus) ? [focus.longitude, focus.latitude] : null),
-    [focus, showPins],
+  const active = useMemo<ActiveMarker | null>(
+    () => (focus && hasMarker(focus) ? { at: [focus.longitude, focus.latitude], approximate: !hasPin(focus) } : null),
+    [focus],
   );
   const covered = selected !== null || showTypes;
   const loading = !saved && (listQuery.isFetching || (checkWeek && weekQuery.isFetching));
@@ -563,7 +573,7 @@ export function App() {
           {place ? (
             <div className="summary">
               <button className="button back" onClick={() => setPlace(null)}><ChevronLeft size={18} aria-hidden /> {msg.allMeetings}</button>
-              <strong>{cleanText(visible[0]?.location) || visible[0]?.formatted_address}</strong>
+              <strong>{(visible[0] && hasPin(visible[0]) && cleanText(visible[0].location)) || visible[0]?.formatted_address}</strong>
             </div>
           ) : (
             !saved && (closeEnough || wide) && listQuery.data && (
@@ -597,12 +607,13 @@ export function App() {
 
         {showTypes && (
           <TypePanel
-            typeNames={typeNames}
+            typeNames={typeChoices}
             counts={typeCounts}
             included={types}
             excluded={excluded}
             resultCount={otherDays ? weekMatches.length : base.length}
             onChange={setTypeFilters}
+            onClear={clearTypeFilters}
             onClose={() => { setShowTypes(false); if (mobile) setSnap('half'); }}
           />
         )}
@@ -664,7 +675,7 @@ export function App() {
           <button
             className="button"
             onClick={() => {
-              setTypeFilters([], []);
+              clearTypeFilters();
               setAttendance('all');
               clearSearch();
             }}

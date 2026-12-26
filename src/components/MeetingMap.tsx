@@ -4,6 +4,7 @@ import {
   Marker,
   NavigationControl,
   setWorkerUrl,
+  type ExpressionSpecification,
   type GeoJSONSource,
   type StyleSpecification,
 } from 'maplibre-gl';
@@ -44,11 +45,17 @@ export interface MapHandle {
   showMe(center: [number, number]): void;
 }
 
+/** The meeting that's open or pointed at. */
+export interface ActiveMarker {
+  at: [lng: number, lat: number];
+  approximate: boolean;
+}
+
 interface Props {
   ref: Ref<MapHandle>;
   initial: Pick<View, 'center' | 'zoom'> | { area: Bbox; minZoom: number };
   data: FeatureCollection<Point>;
-  active: [number, number] | null;
+  active: ActiveMarker | null;
   /** The visitor's own position, once they've shared it. */
   me: [number, number] | null;
   dark: boolean;
@@ -106,6 +113,14 @@ async function loadStyle(dark: boolean, signal: AbortSignal): Promise<StyleSpeci
   return style;
 }
 
+/** A marker for roughly where online meetings are based: see-through, and covering more ground as the map zooms in. */
+const APPROXIMATE: ExpressionSpecification = ['==', ['get', 'pinned'], 0];
+const sized = (pin: number | ExpressionSpecification, approximate: [far: number, near: number]): ExpressionSpecification => [
+  'interpolate', ['linear'], ['zoom'],
+  10, ['case', APPROXIMATE, approximate[0], pin],
+  15, ['case', APPROXIMATE, approximate[1], pin],
+];
+
 function addMeetingLayers(map: MapLibre, dark: boolean) {
   const pin = dark ? '#8b8fff' : '#4a4fd6';
   const ink = dark ? '#16161a' : '#ffffff';
@@ -115,7 +130,7 @@ function addMeetingLayers(map: MapLibre, dark: boolean) {
     cluster: true,
     clusterRadius: 46,
     clusterMaxZoom: 14,
-    clusterProperties: { total: ['+', ['get', 'count']] },
+    clusterProperties: { total: ['+', ['get', 'count']], pinned: ['+', ['get', 'pinned']] },
   });
   map.addSource('active', { type: 'geojson', data: EMPTY });
   map.addLayer({
@@ -123,17 +138,22 @@ function addMeetingLayers(map: MapLibre, dark: boolean) {
     type: 'circle',
     source: 'meetings',
     paint: {
-      'circle-color': pin,
-      'circle-stroke-color': ink,
+      'circle-color': ['case', APPROXIMATE, dark ? '#34365c' : '#dfe0fa', pin],
+      // Solid enough to read a number over place names, then clearer once there's more of the map under it.
+      'circle-opacity': sized(1, [0.95, 0.5]),
+      'circle-stroke-color': ['case', APPROXIMATE, pin, ink],
       'circle-stroke-width': 2,
-      'circle-radius': [
-        'case',
-        ['has', 'total'],
-        ['interpolate', ['linear'], ['get', 'total'], 2, 14, 50, 19, 500, 27, 3000, 36],
-        ['>', ['get', 'count'], 1],
-        11,
-        8,
-      ],
+      'circle-radius': sized(
+        [
+          'case',
+          ['has', 'total'],
+          ['interpolate', ['linear'], ['get', 'total'], 2, 14, 50, 19, 500, 27, 3000, 36],
+          ['>', ['get', 'count'], 1],
+          11,
+          8,
+        ],
+        [15, 34],
+      ),
     },
   });
   map.addLayer({
@@ -148,13 +168,19 @@ function addMeetingLayers(map: MapLibre, dark: boolean) {
       'text-allow-overlap': true,
       'text-ignore-placement': true,
     },
-    paint: { 'text-color': ink },
+    paint: { 'text-color': ['case', APPROXIMATE, dark ? '#d5d6dc' : '#33379f', ink] },
   });
   map.addLayer({
     id: 'active',
     type: 'circle',
     source: 'active',
-    paint: { 'circle-color': '#f0476c', 'circle-radius': 11, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 },
+    paint: {
+      'circle-color': '#f0476c',
+      'circle-opacity': ['case', APPROXIMATE, 0.3, 1],
+      'circle-radius': sized(11, [16, 35]),
+      'circle-stroke-color': ['case', APPROXIMATE, '#f0476c', '#ffffff'],
+      'circle-stroke-width': 3,
+    },
   });
 }
 
@@ -317,9 +343,9 @@ function reportView(map: MapLibre, { onView, coveredHeight }: Props) {
   onView({ center: [lng, lat], zoom: map.getZoom(), bounds: [bottomRight.lat, topLeft.lng, topLeft.lat, bottomRight.lng] });
 }
 
-function draw(map: MapLibre, data: FeatureCollection, active: [number, number] | null) {
+function draw(map: MapLibre, data: FeatureCollection, active: ActiveMarker | null) {
   map.getSource<GeoJSONSource>('meetings')?.setData(data);
   map.getSource<GeoJSONSource>('active')?.setData(
-    active ? { type: 'Feature', geometry: { type: 'Point', coordinates: active }, properties: {} } : EMPTY,
+    active ? { type: 'Feature', geometry: { type: 'Point', coordinates: active.at }, properties: { pinned: active.approximate ? 0 : 1 } } : EMPTY,
   );
 }

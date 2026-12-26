@@ -36,10 +36,19 @@ const ONLINE_LOCATION = /^\s*(online|virtual|zoom)(\s+(only|meetings?))?\s*$/i;
 export const isOnlineOnly = (m: Meeting) =>
   m.attendance_option === 'online' || (m.attendance_option === 'hybrid' && ONLINE_LOCATION.test(m.location ?? ''));
 
+type Located = Meeting & { latitude: number; longitude: number };
+
 /** Online-only and approximate meetings are geocoded to a city center, so a pin would mislead. */
-export function hasPin(m: Meeting): m is Meeting & { latitude: number; longitude: number } {
+export function hasPin(m: Meeting): m is Located {
   return m.latitude != null && m.longitude != null && !isOnlineOnly(m) && m.approximate !== 'yes';
 }
+
+/** Only a country, or a state or province: its middle says nothing about where a meeting is from. */
+const WIDE_ADDRESS = /^[^,]*(,\s*(USA|Canada))?$/;
+
+/** On the map at all: with a pin, or a softer marker for roughly where a meeting is based. */
+export const hasMarker = (m: Meeting): m is Located =>
+  hasPin(m) || (m.latitude != null && m.longitude != null && !WIDE_ADDRESS.test(m.formatted_address ?? ''));
 
 /** Meetings with a pin must be in view; the rest belong to the wider loaded area. */
 export function inView(m: Meeting, [south, west, north, east]: Bbox): boolean {
@@ -47,7 +56,8 @@ export function inView(m: Meeting, [south, west, north, east]: Bbox): boolean {
   return m.latitude >= south && m.latitude <= north && m.longitude >= west && m.longitude <= east;
 }
 
-export const placeKey = (m: Meeting) => `${m.latitude?.toFixed(5)},${m.longitude?.toFixed(5)}`;
+/** One for each marker on the map. An approximate one is never the same place as a pin, even at the same spot. */
+export const placeKey = (m: Meeting) => `${hasPin(m) ? '' : '~'}${m.latitude?.toFixed(5)},${m.longitude?.toFixed(5)}`;
 
 /** A small box around one place, to load everything held there. */
 export function placeBbox({ latitude, longitude }: { latitude: number; longitude: number }): Bbox {
@@ -68,20 +78,23 @@ export function bboxAround([lng, lat]: [lng: number, lat: number], miles: number
 }
 
 export function toGeoJson(meetings: Meeting[]): FeatureCollection<Point> {
-  const places = new Map<string, { count: number; at: [number, number] }>();
+  const places = new Map<string, { count: number; pinned: number; at: [number, number] }>();
   for (const m of meetings) {
-    if (!hasPin(m)) continue;
+    if (!hasMarker(m)) continue;
     const key = placeKey(m);
     const place = places.get(key);
-    if (place) place.count++;
-    else places.set(key, { count: 1, at: [m.longitude, m.latitude] });
+    const pinned = hasPin(m) ? 1 : 0;
+    if (place) {
+      place.count++;
+      place.pinned += pinned;
+    } else places.set(key, { count: 1, pinned, at: [m.longitude, m.latitude] });
   }
   return {
     type: 'FeatureCollection',
-    features: [...places].map(([key, { count, at }]) => ({
+    features: [...places].map(([key, { count, pinned, at }]) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: at },
-      properties: { key, count },
+      properties: { key, count, pinned },
     })),
   };
 }
@@ -153,6 +166,12 @@ const COMMUNITIES = new Set(['A', 'BE', 'BI', 'G', 'L', 'LGBTQ', 'LGBTQI+', 'M',
 const FEATURES = new Set(['AL', 'AL-AN', 'ASL', 'BA', 'CCAP', 'CF', 'FF', 'OUT', 'SM', 'X', 'XB', 'DB', 'POA']);
 /** Already expressed by the attendance filter, or not something to search for. */
 const HIDDEN = new Set(['ONL', 'TC', 'PHN']);
+
+/** Only make sense in a room. The same list as Code for Recovery's tsml-ui (in_person_types). */
+const IN_PERSON_TYPES = new Set(['AL', 'AL-AN', 'BA', 'BRK', 'CAN', 'CF', 'FF', 'OUT', 'SM', 'X', 'XB']);
+
+/** Whether a type can be searched for. */
+export const typeApplies = (code: string, attendance: Attendance) => attendance !== 'online' || !IN_PERSON_TYPES.has(code);
 
 export const TYPE_GROUPS = ['communities', 'format', 'features', 'language'] as const;
 export type TypeGroup = (typeof TYPE_GROUPS)[number];
