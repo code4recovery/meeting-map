@@ -1,12 +1,8 @@
 import { Ban, Check } from 'lucide-react';
-import type { Program } from '../api';
 import { formatNumber, locale, msg } from '../lib/i18n';
 import { TYPE_GROUPS, typeGroup } from '../lib/meetings';
-import { Segmented } from './Segmented';
 
 interface Props {
-  program: Program;
-  onProgram(program: Program): void;
   typeNames: Map<string, string>;
   /** How many meetings would remain if each type were added to the current filters. */
   counts: Map<string, number>;
@@ -17,7 +13,7 @@ interface Props {
   onClose(): void;
 }
 
-export function TypePanel({ program, onProgram, typeNames, counts, included, excluded, resultCount, onChange, onClose }: Props) {
+export function TypePanel({ typeNames, counts, included, excluded, resultCount, onChange, onClose }: Props) {
   const without = (list: string[], code: string) => list.filter((t) => t !== code);
   // Types nobody offers here are noise, but a chosen one must stay visible so it can be removed.
   const shown = [...typeNames].filter(([code]) => counts.get(code) || included.includes(code) || excluded.includes(code));
@@ -28,12 +24,6 @@ export function TypePanel({ program, onProgram, typeNames, counts, included, exc
         {included.length + excluded.length > 0 && <button className="text-button" onClick={() => onChange([], [])}>{msg.clear}</button>}
       </header>
       <div className="overlay-scroll">
-        <Segmented
-          label={msg.program}
-          value={program}
-          onChange={onProgram}
-          options={[['AA', msg.programs.AA], ['MA', msg.programs.MA]]}
-        />
         <p className="muted small">
           {msg.typesHelp[0]} <Ban size={13} className="inline-icon" aria-label={msg.exclude} /> {msg.typesHelp[1]}
         </p>

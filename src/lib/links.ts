@@ -1,4 +1,4 @@
-import { fetchMeeting, fetchMeetings, type Bbox, type Day, type Meeting, type Program } from '../api';
+import { fetchMeeting, fetchMeetings, PROGRAM, type Bbox, type Day, type Meeting } from '../api';
 import { bboxAround, type Attendance } from './meetings';
 
 /** A link to a meeting. */
@@ -46,25 +46,21 @@ export function pickLinked(meetings: Meeting[], { id, slug }: MeetingLink): Meet
 }
 
 /** Null if it's no longer listed. Older links also say where to look for a meeting that has a new id. */
-export async function findLinked(
-  link: MeetingLink, programs: Program[], signal: AbortSignal,
-): Promise<{ meeting: Meeting; program: Program } | null> {
+export async function findLinked(link: MeetingLink, signal: AbortSignal): Promise<Meeting | null> {
   const meeting = await fetchMeeting(link.id, signal);
-  if (meeting) return { meeting, program: meeting.program ?? programs[0] };
+  if (meeting) return isShown(meeting) ? meeting : null;
   if (!link.at) return null;
-  for (const program of programs) {
-    const { meetings } = await fetchMeetings(bboxAround(link.at, 1), program, 'any', signal);
-    const moved = pickLinked(meetings, link);
-    if (moved) return { meeting: moved, program };
-  }
-  return null;
+  const { meetings } = await fetchMeetings(bboxAround(link.at, 1), 'any', signal);
+  return pickLinked(meetings, link) ?? null;
 }
+
+/** Links and saved meetings can be from when other programs could be chosen. */
+export const isShown = (m: Meeting) => m.program === undefined || m.program === PROGRAM;
 
 /** Everything that decides which meetings are listed, so a link shows someone else the same ones. */
 export interface ListState {
   /** What the map shows. Edges rather than a middle and zoom, so all of it fits on a smaller screen. */
   area: Bbox;
-  program: Program;
   day: Day;
   attendance: Attendance;
   types: string[];
@@ -79,7 +75,6 @@ export interface ListState {
 /** The day is always there: a list of Thursday's meetings has to stay that when it's opened on Friday. */
 export function listPath(s: ListState): string {
   const params = new URLSearchParams({ area: s.area.map((n) => n.toFixed(4)).join(','), day: String(s.day) });
-  if (s.program !== 'AA') params.set('program', s.program);
   if (s.attendance !== 'in_person') params.set('attendance', s.attendance);
   if (s.types.length) params.set('types', s.types.join(','));
   if (s.excluded.length) params.set('exclude', s.excluded.join(','));
@@ -107,7 +102,6 @@ export function parseListLink(search: string, today: Day): ListState | null {
   const query = params.get('q') ?? '';
   return {
     area: [south, west, north, east],
-    program: params.get('program') === 'MA' ? 'MA' : 'AA',
     day: day === 'any' ? 'any' : /^[0-6]$/.test(day) ? Number(day) : today,
     attendance: attendance === 'online' || attendance === 'all' ? attendance : 'in_person',
     types: codes('types'),

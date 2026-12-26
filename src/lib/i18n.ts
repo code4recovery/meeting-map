@@ -33,6 +33,13 @@ export const languageName = (code: string) => capitalize(languageNames.of(code) 
 const en = {
   title: 'Meeting Finder',
   description: 'Find recovery meetings near you, in person or online.',
+  welcome: [
+    'This is a test by Code for Recovery volunteers, who are exploring new designs for a web-based meeting finder.',
+    'The meetings come from the feeds of AA service entities that have opted into open feed sharing.',
+  ],
+  welcomeQuestion: 'To continue, what year was AA founded?',
+  welcomeWrong: 'That’s not the year. Please try again.',
+  welcomeContinue: 'Continue',
 
   searchPlaceholder: 'City, address, meeting',
   searchLabel: 'Search for a place or a meeting',
@@ -74,8 +81,6 @@ const en = {
   excludeType: (name: string) => `Exclude ${name}`,
   stopExcluding: (name: string) => `Stop excluding ${name}`,
   clear: 'Clear',
-  program: 'Program',
-  programs: { AA: 'Alcoholics Anonymous', MA: 'Marijuana Anonymous' },
   /** The exclude icon goes between the two. */
   typesHelp: ['Check the types a meeting must have, or use', 'to leave a type out. Your choices are remembered.'],
   noTypes: 'No meeting types in this area yet. Try moving the map.',
@@ -140,6 +145,13 @@ export type Messages = typeof en;
 const es: Messages = {
   title: 'Buscador de reuniones',
   description: 'Encuentra reuniones de recuperación cerca de ti, presenciales o en línea.',
+  welcome: [
+    'Esta es una prueba de voluntarios de Code for Recovery, que exploran nuevos diseños para un buscador de reuniones en la web.',
+    'Las reuniones provienen de los datos de entidades de servicio de AA que han aceptado compartirlos abiertamente.',
+  ],
+  welcomeQuestion: 'Para continuar, ¿en qué año se fundó AA?',
+  welcomeWrong: 'Ese no es el año. Inténtalo de nuevo.',
+  welcomeContinue: 'Continuar',
 
   searchPlaceholder: 'Ciudad o reunión',
   searchLabel: 'Buscar un lugar o una reunión',
@@ -180,8 +192,6 @@ const es: Messages = {
   excludeType: (name) => `Excluir ${name}`,
   stopExcluding: (name) => `Dejar de excluir ${name}`,
   clear: 'Borrar',
-  program: 'Programa',
-  programs: { AA: 'Alcohólicos Anónimos', MA: 'Marihuana Anónimos' },
   typesHelp: ['Marca los tipos que debe tener una reunión, o usa', 'para descartar un tipo. Tus preferencias se guardan.'],
   noTypes: 'Aún no hay tipos de reunión en esta zona. Prueba a mover el mapa.',
   groups: { communities: 'Comunidades', format: 'Formato', features: 'Características', language: 'Idioma' },
@@ -241,6 +251,13 @@ const es: Messages = {
 const fr: Messages = {
   title: 'Trouver une réunion',
   description: 'Trouvez des réunions de rétablissement près de chez vous, en personne ou en ligne.',
+  welcome: [
+    'Ceci est un essai mené par des bénévoles de Code for Recovery, qui explorent de nouvelles interfaces pour un outil de recherche de réunions sur le web.',
+    'Les réunions proviennent des données d’entités de service des AA qui ont accepté de les partager ouvertement.',
+  ],
+  welcomeQuestion: 'Pour continuer, en quelle année les AA ont-ils été fondés ?',
+  welcomeWrong: 'Ce n’est pas la bonne année. Veuillez réessayer.',
+  welcomeContinue: 'Continuer',
 
   searchPlaceholder: 'Ville ou réunion',
   searchLabel: 'Rechercher un lieu ou une réunion',
@@ -281,8 +298,6 @@ const fr: Messages = {
   excludeType: (name) => `Exclure ${name}`,
   stopExcluding: (name) => `Ne plus exclure ${name}`,
   clear: 'Effacer',
-  program: 'Programme',
-  programs: { AA: 'Alcooliques anonymes', MA: 'Marijuana Anonymes' },
   typesHelp: ['Cochez les types qu’une réunion doit avoir, ou utilisez', 'pour écarter un type. Vos choix sont conservés.'],
   noTypes: 'Aucun type de réunion dans cette zone pour l’instant. Essayez de déplacer la carte.',
   groups: { communities: 'Communautés', format: 'Format', features: 'Caractéristiques', language: 'Langue' },

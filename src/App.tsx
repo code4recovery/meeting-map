@@ -1,14 +1,14 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, ChevronLeft, Heart, ListFilter, LoaderCircle, LocateFixed, MapPin, Search, X } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { fetchMeetings, fetchTypes, isPlaceSearch, locatePlace, lookUpIpLocation, searchPlaces, type Day, type Meeting, type Place, type Program } from './api';
+import { fetchMeetings, fetchTypes, isPlaceSearch, locatePlace, lookUpIpLocation, searchPlaces, type Day, type Meeting, type Place } from './api';
 import { MeetingDetail } from './components/MeetingDetail';
 import { MeetingList } from './components/MeetingList';
 import { MeetingMap, type MapHandle, type View } from './components/MeetingMap';
 import { TypePanel } from './components/TypePanel';
 import { dayNames, msg } from './lib/i18n';
 import { useDebounced, useKeyboardHeight, useMediaQuery, useNow, usePersistentState } from './lib/hooks';
-import { findLinked, listPath, parseListLink, parseMeetingLink, pickLinked } from './lib/links';
+import { findLinked, isShown, listPath, parseListLink, parseMeetingLink, pickLinked } from './lib/links';
 import { listSearch, useTrail } from './lib/trail';
 import {
   bboxAround, cleanText, distanceMiles, filterMeetings, formatDistance, hasPin, inView, placeBbox, placeKey, snapBbox, toGeoJson, toSections, typeNameMap, type Attendance,
@@ -19,6 +19,7 @@ const MIN_ZOOM = 7;
 type MapPosition = Pick<View, 'center' | 'zoom'>;
 const START: MapPosition = { center: [-96, 39], zoom: 3.4 };
 const NO_MEETINGS: Meeting[] = [];
+const NO_CHOICE: { AA: string[] } = { AA: [] };
 const NO_TYPES = new Map<string, string>();
 
 /** How far pressing Enter searches from the middle of the map: 100 km. */
@@ -42,11 +43,9 @@ export function App() {
   // Set when the page was opened from a link to a list. It wins over what's remembered, without replacing it.
   const [shared] = useState(() => parseListLink(listSearch(), new Date().getDay()));
   // Remembered between visits, on this device only.
-  const [program, setProgram] = usePersistentState<Program>('mf.program', 'AA', shared ? () => shared.program : undefined);
-  const [typesByProgram, setTypesByProgram] = usePersistentState<Record<Program, string[]>>(
-    'mf.types', { AA: [], MA: [] }, shared ? (stored) => ({ ...stored, [shared.program]: shared.types }) : undefined);
-  const [excludedByProgram, setExcludedByProgram] = usePersistentState<Record<Program, string[]>>(
-    'mf.excluded', { AA: [], MA: [] }, shared ? (stored) => ({ ...stored, [shared.program]: shared.excluded }) : undefined);
+  // Types are stored under "AA" from when other programs could be chosen, so nobody loses theirs.
+  const [{ AA: types }, setTypes] = usePersistentState('mf.types', NO_CHOICE, shared ? () => ({ AA: shared.types }) : undefined);
+  const [{ AA: excluded }, setExcluded] = usePersistentState('mf.excluded', NO_CHOICE, shared ? () => ({ AA: shared.excluded }) : undefined);
   const [attendance, setAttendance] = usePersistentState<Attendance>('mf.attendance', 'in_person', shared ? () => shared.attendance : undefined);
   const [favorites, setFavorites] = usePersistentState<Record<number, Meeting>>('mf.favorites', {});
   const [savedView, setSavedView] = usePersistentState<Pick<View, 'center' | 'zoom'> | null>('mf.view', null);
@@ -73,8 +72,6 @@ export function App() {
   const now = useNow();
   const mobile = useMediaQuery('(max-width: 700px)');
   const dark = useMediaQuery('(prefers-color-scheme: dark)');
-  const types = typesByProgram[program] ?? [];
-  const excluded = excludedByProgram[program] ?? [];
   const typeFilterCount = types.length + excluded.length;
 
   /* ---------- Data ---------- */
@@ -84,25 +81,25 @@ export function App() {
     () => (shared?.wide ? { query: shared.query, from: { center: shared.wide, zoom: IP_ZOOM } } : null));
   const wide = !saved && wideSearch?.query === query ? wideSearch : null;
   const wideOptions = (from: MapPosition, onDay = day) => ({
-    queryKey: ['wide', program, onDay, bboxAround(from.center, WIDE_MILES)],
+    queryKey: ['wide', onDay, bboxAround(from.center, WIDE_MILES)],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
-      fetchMeetings(bboxAround(from.center, WIDE_MILES), program, onDay, signal),
+      fetchMeetings(bboxAround(from.center, WIDE_MILES), onDay, signal),
   });
   const closeEnough = view !== null && view.zoom >= MIN_ZOOM;
   const bbox = closeEnough ? snapBbox(view.bounds, view.zoom) : null;
   const meetingsQuery = useQuery({
-    queryKey: ['meetings', program, day, bbox],
-    queryFn: ({ signal }) => fetchMeetings(bbox!, program, day, signal),
+    queryKey: ['meetings', day, bbox],
+    queryFn: ({ signal }) => fetchMeetings(bbox!, day, signal),
     enabled: bbox !== null && !wide,
-    // While the map moves, keep showing what we have; never across programs or days.
+    // While the map moves, keep showing what we have; never across days.
     placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[1] === program && previousQuery.queryKey[2] === day ? keepPreviousData(previous) : undefined,
+      previousQuery?.queryKey[1] === day ? keepPreviousData(previous) : undefined,
   });
   const wideQuery = useQuery({ ...wideOptions(wideSearch?.from ?? START), enabled: wide !== null });
   const listQuery = wide ? wideQuery : meetingsQuery;
   const typesQuery = useQuery({
-    queryKey: ['types', program],
-    queryFn: ({ signal }) => fetchTypes(program, signal),
+    queryKey: ['types'],
+    queryFn: ({ signal }) => fetchTypes(signal),
     staleTime: Infinity,
   });
   const typeNames = useMemo(() => (typesQuery.data ? typeNameMap(typesQuery.data) : NO_TYPES), [typesQuery.data]);
@@ -123,9 +120,9 @@ export function App() {
   const checkWeek = !saved && day !== 'any' && searched.length >= 3 && searched === text.trim() && base.length === 0
     && listQuery.isSuccess && !listQuery.isFetching;
   const weekQuery = useQuery({
-    queryKey: wide ? wideOptions(wide.from, 'any').queryKey : ['meetings', program, 'any', bbox],
+    queryKey: wide ? wideOptions(wide.from, 'any').queryKey : ['meetings', 'any', bbox],
     queryFn: ({ signal }) =>
-      fetchMeetings(wide ? bboxAround(wide.from.center, WIDE_MILES) : bbox!, program, 'any', signal),
+      fetchMeetings(wide ? bboxAround(wide.from.center, WIDE_MILES) : bbox!, 'any', signal),
     enabled: checkWeek && (wide !== null || bbox !== null),
   });
   const weekMatches = useMemo(() => {
@@ -135,7 +132,7 @@ export function App() {
     return filterMeetings(here, { attendance, types, excluded, query: text }, typeNames);
   }, [checkWeek, weekQuery.data, view, wide, attendance, types, excluded, text, typeNames]);
   const otherDays = weekMatches.length > 0;
-  const favoriteList = useMemo(() => Object.values(favorites), [favorites]);
+  const favoriteList = useMemo(() => Object.values(favorites).filter(isShown), [favorites]);
   const pool = saved ? favoriteList : otherDays ? weekMatches : base;
   const visible = useMemo(() => (place ? pool.filter((m) => hasPin(m) && placeKey(m) === place) : pool), [pool, place]);
   // From the visitor when they've shared where they are, otherwise from the middle of the area they're looking at.
@@ -157,8 +154,8 @@ export function App() {
   // The main list holds one day, so a place's full week is loaded when one of its meetings is opened.
   const selectedPlace = selected && hasPin(selected) ? selected : null;
   const placeQuery = useQuery({
-    queryKey: ['place', program, selectedPlace && placeKey(selectedPlace)],
-    queryFn: ({ signal }) => fetchMeetings(placeBbox(selectedPlace!), program, 'any', signal),
+    queryKey: ['place', selectedPlace && placeKey(selectedPlace)],
+    queryFn: ({ signal }) => fetchMeetings(placeBbox(selectedPlace!), 'any', signal),
     enabled: selectedPlace !== null,
   });
   const othersHere = useMemo(() => {
@@ -216,12 +213,12 @@ export function App() {
       if (link.at) map.current?.showPoint(at);
       else map.current?.jumpTo(at, LINK_ZOOM);
     };
-    const favorite = pickLinked(Object.values(favorites), link);
+    const favorite = pickLinked(favoriteList, link);
     if (favorite) {
       open(favorite);
       return;
     }
-    findLinked(link, program === 'MA' ? ['MA', 'AA'] : ['AA', 'MA'], abort.signal).then(
+    findLinked(link, abort.signal).then(
       (found) => {
         // Someone who has opened another meeting meanwhile has moved on.
         if (abort.signal.aborted || !parseMeetingLink(location) || history.state?.trail) return;
@@ -230,8 +227,7 @@ export function App() {
           setTrail([], 'replace');
           return;
         }
-        setProgram(found.program);
-        open(found.meeting);
+        open(found);
       },
       () => !abort.signal.aborted && setLinkProblem('failed'),
     );
@@ -243,7 +239,7 @@ export function App() {
 
   // Saved meetings are only on this device, and an area too big to list meetings has nothing to share.
   const address = !view ? null : saved || !(closeEnough || wide) ? '/' : listPath({
-    area: view.bounds, program, day, attendance, types, excluded, query, wide: wide?.from.center ?? null, place,
+    area: view.bounds, day, attendance, types, excluded, query, wide: wide?.from.center ?? null, place,
   });
   // Browsers limit how often the address can change, and typing or dragging would reach that.
   const settledAddress = useDebounced(address, 300);
@@ -359,8 +355,8 @@ export function App() {
   }
 
   function setTypeFilters(include: string[], exclude: string[]) {
-    setTypesByProgram({ ...typesByProgram, [program]: include });
-    setExcludedByProgram({ ...excludedByProgram, [program]: exclude });
+    setTypes({ AA: include });
+    setExcluded({ AA: exclude });
     setPlace(null);
   }
 
@@ -526,13 +522,8 @@ export function App() {
                 <ListFilter size={18} aria-hidden /> {typeFilterCount > 0 && typeFilterCount}
               </button>
             </div>
-            {!saved && (typeFilterCount > 0 || program === 'MA') && (
+            {!saved && typeFilterCount > 0 && (
               <div className="chips">
-                {program === 'MA' && (
-                  <button onClick={() => setProgram('AA')} aria-label={msg.removeFilter(msg.programs.MA)}>
-                    {msg.programs.MA} <X size={13} aria-hidden />
-                  </button>
-                )}
                 {types.map((t) => (
                   <button
                     key={t}
@@ -597,7 +588,7 @@ export function App() {
               onHover={mobile ? () => {} : setHovered}
               from={myLocation}
               now={now}
-              resetKey={[saved, day, place, text, attendance, types, excluded.join('-'), program, wide !== null, otherDays, ...(saved || wide || !view ? [] : [view.center, view.zoom, loaded.length])].join('|')}
+              resetKey={[saved, day, place, text, attendance, types, excluded.join('-'), wide !== null, otherDays, ...(saved || wide || !view ? [] : [view.center, view.zoom, loaded.length])].join('|')}
             />
           ) : (
             <div className="empty">{renderEmpty()}</div>
@@ -606,8 +597,6 @@ export function App() {
 
         {showTypes && (
           <TypePanel
-            program={program}
-            onProgram={(p) => { setProgram(p); setPlace(null); }}
             typeNames={typeNames}
             counts={typeCounts}
             included={types}

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { Welcome } from './components/Welcome';
 import { lang, msg } from './lib/i18n';
 import './styles.css';
 
@@ -16,7 +17,9 @@ const client = new QueryClient({
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={client}>
-      <App />
+      <Welcome>
+        <App />
+      </Welcome>
     </QueryClientProvider>
   </StrictMode>,
 );

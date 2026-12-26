@@ -54,6 +54,18 @@ button { border: 0; background: none; padding: 0; cursor: pointer; -webkit-tap-h
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 h1:focus { outline: none; }
 
+/* Welcome page */
+.welcome { display: flex; height: 100%; padding: 24px; overflow-y: auto; }
+.welcome form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; width: 100%; max-width: 420px; margin: auto; }
+.welcome img { border-radius: 12px; }
+.welcome h1 { font-size: 26px; line-height: 1.2; letter-spacing: -0.01em; }
+.welcome p { font-size: 16px; }
+.welcome label { margin-top: 10px; font-weight: 600; }
+.welcome-answer { display: flex; gap: 8px; }
+.welcome-answer > * { height: 52px; font-size: 18px; font-weight: 600; }
+.welcome input { flex: 1; min-width: 0; padding: 0 16px; border: 0; border-radius: 5px; background: var(--fill); font-variant-numeric: tabular-nums; }
+.welcome .notice { margin: 0; font-size: 14px; }
+
 /* Layout */
 .app { height: 100%; display: grid; grid-template-columns: 384px minmax(0, 1fr); }
 .map { grid-column: 2; grid-row: 1; height: 100%; background: #f7f5f0; }
@@ -65,9 +77,6 @@ h1:focus { outline: none; }
 .controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px 16px 12px; }
 
 /* Controls */
-.segmented { display: flex; padding: 2px; border-radius: 5px; background: var(--fill); }
-.segmented button { flex: 1; min-height: var(--tap); padding: 0 10px; border-radius: 3px; font-size: 13px; font-weight: 500; white-space: nowrap; }
-.segmented button[aria-pressed='true'] { background: var(--raised); box-shadow: 0 1px 3px rgb(0 0 0 / 0.14); font-weight: 600; }
 
 .search-row { display: flex; gap: 8px; }
 .near-me { flex: none; padding: 0 12px; font-size: 14px; }

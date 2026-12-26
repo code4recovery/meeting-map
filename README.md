@@ -26,9 +26,13 @@ The site is hosted on Cloudflare Pages, which builds `main` and every pull reque
   flags missing translations, except for type names, which fall back to English.
 - `src/components/MeetingMap.tsx`: MapLibre map and its light and dark colors.
 - `src/lib/links.ts` and `src/lib/trail.ts`: each meeting's own address, the list's address, and the browser's Back button.
+- `src/components/Welcome.tsx`: explains the test to first-time visitors and asks one question. Not security: the
+  answer is in the code, and the data is public.
 - `src/App.tsx`: state and layout.
 
-Meetings load for the visible area, snapped to a grid so small pans reuse the cache. Types, attendance, program,
+Only AA meetings are shown, though the aggregator has other programs' too.
+
+Meetings load for the visible area, snapped to a grid so small pans reuse the cache. Types, attendance,
 map position and saved meetings are kept in `localStorage`, on the device only.
 
 The address always describes the list: the map area, day, search and filters. Opening a shared one uses those instead of
@@ -49,6 +53,5 @@ what's in `localStorage`, and doesn't replace the visitor's own filters unless t
 - `GET /meetings?ids=1,2,3`, to refresh saved meetings (today they refresh only when their area is viewed).
 - `entity`, `entity_url`, `entity_email` and `entity_phone` on each meeting, to credit the intergroup, district or area
   that lists it. The meeting page shows them once they're sent.
-- `program` on each meeting, so programs can be shown together.
 - Curated names for auto-discovered types. Codes like `TPC` and `PRMS` are hidden for now.
 - Text search (`q=`), to find a meeting by name anywhere. Pressing Enter covers 100 km by loading every meeting there.
