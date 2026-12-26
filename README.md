@@ -25,11 +25,14 @@ The site is hosted on Cloudflare Pages, which builds `main` and every pull reque
 - `src/lib/i18n.ts`: all interface text in English, Spanish and French, plus meeting type names. The type checker
   flags missing translations, except for type names, which fall back to English.
 - `src/components/MeetingMap.tsx`: MapLibre map and its light and dark colors.
-- `src/lib/links.ts` and `src/lib/trail.ts`: each meeting's own address, and the browser's Back button.
+- `src/lib/links.ts` and `src/lib/trail.ts`: each meeting's own address, the list's address, and the browser's Back button.
 - `src/App.tsx`: state and layout.
 
 Meetings load for the visible area, snapped to a grid so small pans reuse the cache. Types, attendance, program,
 map position and saved meetings are kept in `localStorage`, on the device only.
+
+The address always describes the list: the map area, day, search and filters. Opening a shared one uses those instead of
+what's in `localStorage`, and doesn't replace the visitor's own filters unless they change them.
 
 ## Outside services
 

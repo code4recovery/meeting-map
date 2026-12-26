@@ -1,22 +1,33 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
-/** useState that survives reloads. Stored on this device only. */
-export function usePersistentState<T>(key: string, initial: T): [T, Dispatch<SetStateAction<T>>] {
-  const [value, setValue] = useState<T>(() => {
+/**
+ * useState that survives reloads. Stored on this device only.
+ * `override` gives a different value to start with, from what's stored. It isn't stored itself until it's changed.
+ */
+export function usePersistentState<T>(
+  key: string, initial: T, override?: (stored: T) => T,
+): [T, Dispatch<SetStateAction<T>>] {
+  const [start] = useState<T>(() => {
+    let stored = initial;
     try {
       const saved = localStorage.getItem(key);
-      return saved === null ? initial : (JSON.parse(saved) as T);
+      if (saved !== null) stored = JSON.parse(saved) as T;
     } catch {
-      return initial;
+      // Storage is blocked or damaged: start fresh.
     }
+    return override ? override(stored) : stored;
   });
+  const [value, setValue] = useState(start);
+  const untouched = useRef(override !== undefined);
   useEffect(() => {
+    if (untouched.current && value === start) return;
+    untouched.current = false;
     try {
       localStorage.setItem(key, JSON.stringify(value));
     } catch {
       // Storage is full or blocked: the app still works for this visit.
     }
-  }, [key, value]);
+  }, [key, value, start]);
   return [value, setValue];
 }
 

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Meeting } from '../api';
 import { googleCalendarUrl, toEvent, toIcs } from '../lib/calendar';
 import { dayNames, locale, msg, shortDayNames } from '../lib/i18n';
-import { siteUrl } from '../lib/links';
+import { meetingPath, siteUrl } from '../lib/links';
 import { cleanText, directionsUrl, emailUrl, formatTime, hasPin, isOnlineOnly, listedTypes, meetingStatus, phoneUrl, safeUrl } from '../lib/meetings';
 import { FavoriteButton, StatusLabel } from './MeetingList';
 
@@ -186,7 +186,7 @@ function ShareButton({ meeting: m }: { meeting: Meeting }) {
       aria-label={msg.share}
       title={msg.share}
       // Closing the sheet without sharing counts as an error.
-      onClick={() => void navigator.share({ title: cleanText(m.name), text, url: siteUrl(m) }).catch(() => {})}
+      onClick={() => void navigator.share({ title: cleanText(m.name), text, url: siteUrl(meetingPath(m)) }).catch(() => {})}
     >
       <Share size={18} aria-hidden />
     </button>
