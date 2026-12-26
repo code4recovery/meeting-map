@@ -46,7 +46,7 @@ export interface MapHandle {
 
 interface Props {
   ref: Ref<MapHandle>;
-  initial: Pick<View, 'center' | 'zoom'>;
+  initial: Pick<View, 'center' | 'zoom'> | { area: Bbox; minZoom: number };
   data: FeatureCollection<Point>;
   active: [number, number] | null;
   /** The visitor's own position, once they've shared it. */
@@ -169,11 +169,15 @@ export function MeetingMap(props: Props) {
   const { data, active, me, dark, coveredHeight } = props;
 
   useEffect(() => {
-    const { initial } = latest.current;
+    const { initial, coveredHeight } = latest.current;
     const map = new MapLibre({
       container: container.current!,
-      center: initial.center,
-      zoom: initial.zoom,
+      ...('area' in initial
+        ? {
+            bounds: [initial.area[1], initial.area[0], initial.area[3], initial.area[2]] as [number, number, number, number],
+            fitBoundsOptions: { padding: { top: 0, left: 0, right: 0, bottom: coveredHeight } },
+          }
+        : initial),
       attributionControl: false,
       dragRotate: false,
       pitchWithRotate: false,
@@ -187,6 +191,11 @@ export function MeetingMap(props: Props) {
     });
     mapRef.current = map;
     map.touchZoomRotate.disableRotation();
+    // An area from a bigger screen may only fit here zoomed out too far to list meetings.
+    if ('area' in initial && map.getZoom() < initial.minZoom) {
+      const [south, west, north, east] = initial.area;
+      map.easeTo({ center: [(west + east) / 2, (south + north) / 2], zoom: initial.minZoom, offset: [0, -coveredHeight / 2], duration: 0 });
+    }
     map.addControl(new AttributionControl({ compact: true, customAttribution: CREDITS }), 'bottom-right');
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
 

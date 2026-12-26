@@ -8,8 +8,8 @@ import { MeetingMap, type MapHandle, type View } from './components/MeetingMap';
 import { TypePanel } from './components/TypePanel';
 import { dayNames, msg } from './lib/i18n';
 import { useDebounced, useKeyboardHeight, useMediaQuery, useNow, usePersistentState } from './lib/hooks';
-import { findLinked, parseMeetingLink, pickLinked } from './lib/links';
-import { useTrail } from './lib/trail';
+import { findLinked, listPath, parseListLink, parseMeetingLink, pickLinked } from './lib/links';
+import { listSearch, useTrail } from './lib/trail';
 import {
   bboxAround, cleanText, distanceMiles, filterMeetings, formatDistance, hasPin, inView, placeBbox, placeKey, snapBbox, toGeoJson, toSections, typeNameMap, type Attendance,
 } from './lib/meetings';
@@ -39,25 +39,29 @@ const within = (meetings: Meeting[], from: MapPosition) =>
 
 export function App() {
   const queryClient = useQueryClient();
+  // Set when the page was opened from a link to a list. It wins over what's remembered, without replacing it.
+  const [shared] = useState(() => parseListLink(listSearch(), new Date().getDay()));
   // Remembered between visits, on this device only.
-  const [program, setProgram] = usePersistentState<Program>('mf.program', 'AA');
-  const [typesByProgram, setTypesByProgram] = usePersistentState<Record<Program, string[]>>('mf.types', { AA: [], MA: [] });
-  const [excludedByProgram, setExcludedByProgram] = usePersistentState<Record<Program, string[]>>('mf.excluded', { AA: [], MA: [] });
-  const [attendance, setAttendance] = usePersistentState<Attendance>('mf.attendance', 'in_person');
+  const [program, setProgram] = usePersistentState<Program>('mf.program', 'AA', shared ? () => shared.program : undefined);
+  const [typesByProgram, setTypesByProgram] = usePersistentState<Record<Program, string[]>>(
+    'mf.types', { AA: [], MA: [] }, shared ? (stored) => ({ ...stored, [shared.program]: shared.types }) : undefined);
+  const [excludedByProgram, setExcludedByProgram] = usePersistentState<Record<Program, string[]>>(
+    'mf.excluded', { AA: [], MA: [] }, shared ? (stored) => ({ ...stored, [shared.program]: shared.excluded }) : undefined);
+  const [attendance, setAttendance] = usePersistentState<Attendance>('mf.attendance', 'in_person', shared ? () => shared.attendance : undefined);
   const [favorites, setFavorites] = usePersistentState<Record<number, Meeting>>('mf.favorites', {});
   const [savedView, setSavedView] = usePersistentState<Pick<View, 'center' | 'zoom'> | null>('mf.view', null);
 
   const [view, setView] = useState<View | null>(null);
-  const [day, setDay] = useState<Day>(() => new Date().getDay());
-  const [query, setQuery] = useState('');
+  const [day, setDay] = useState<Day>(() => shared?.day ?? new Date().getDay());
+  const [query, setQuery] = useState(shared?.query ?? '');
   const [saved, setSaved] = useState(false);
-  const { trail, go: setTrail, back } = useTrail();
+  const { trail, go: setTrail, back, showList } = useTrail();
   const selected = trail.at(-1) ?? null;
   const setSelected = (meeting: Meeting | null) => setTrail(meeting ? [meeting] : []);
   // Set when the page was opened from a link to a meeting.
   const [link] = useState(() => (trail.length ? null : parseMeetingLink(location.search)));
   const [linkProblem, setLinkProblem] = useState<'missing' | 'failed' | null>(null);
-  const [place, setPlace] = useState<string | null>(null);
+  const [place, setPlace] = useState<string | null>(shared?.place ?? null);
   const [hovered, setHovered] = useState<Meeting | null>(null);
   const [showTypes, setShowTypes] = useState(false);
   const [myLocation, setMyLocation] = useState<[number, number] | null>(null);
@@ -76,7 +80,8 @@ export function App() {
   /* ---------- Data ---------- */
 
   // Enter searches past the visible area, for as long as the search stays as it was.
-  const [wideSearch, setWideSearch] = useState<{ query: string; from: MapPosition } | null>(null);
+  const [wideSearch, setWideSearch] = useState<{ query: string; from: MapPosition } | null>(
+    () => (shared?.wide ? { query: shared.query, from: { center: shared.wide, zoom: IP_ZOOM } } : null));
   const wide = !saved && wideSearch?.query === query ? wideSearch : null;
   const wideOptions = (from: MapPosition, onDay = day) => ({
     queryKey: ['wide', program, onDay, bboxAround(from.center, WIDE_MILES)],
@@ -180,7 +185,7 @@ export function App() {
 
   // A remembered spot wins. Otherwise start near the visitor's IP address, unless they move first.
   const [initialView] = useState(() =>
-    link ? { center: link.at, zoom: LINK_ZOOM } : savedView && savedView.zoom >= MIN_ZOOM ? savedView : START);
+    link ? { center: link.at, zoom: LINK_ZOOM } : shared ? { area: shared.area, minZoom: MIN_ZOOM } : savedView && savedView.zoom >= MIN_ZOOM ? savedView : START);
   const latestView = useRef(view);
   const latestQuery = useRef(query);
   useEffect(() => {
@@ -230,6 +235,19 @@ export function App() {
     return () => abort.abort();
     // Once, when the page opens.
   }, [link]);
+
+  /* ---------- Address ---------- */
+
+  // Saved meetings are only on this device, and an area too big to list meetings has nothing to share.
+  const address = !view ? null : saved || !(closeEnough || wide) ? '/' : listPath({
+    area: view.bounds, program, day, attendance, types, excluded, query, wide: wide?.from.center ?? null, place,
+  });
+  // Browsers limit how often the address can change, and typing or dragging would reach that.
+  const settledAddress = useDebounced(address, 300);
+  useEffect(() => {
+    if (settledAddress) showList(settledAddress);
+    // The trail too: closing a meeting goes back to the address the list had when it was opened.
+  }, [settledAddress, showList, trail]);
 
   /* ---------- Place search ---------- */
 
