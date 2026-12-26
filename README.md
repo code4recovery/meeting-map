@@ -47,7 +47,6 @@ what's in `localStorage`, and doesn't replace the visitor's own filters unless t
 ## API requests that would help
 
 - `GET /meetings?ids=1,2,3`, to refresh saved meetings (today they refresh only when their area is viewed).
-- `GET /meetings/{id}`, to open links to a meeting. Today links carry its location, and the area around it is searched.
 - `entity`, `entity_url`, `entity_email` and `entity_phone` on each meeting, to credit the intergroup, district or area
   that lists it. The meeting page shows them once they're sent.
 - `program` on each meeting, so programs can be shown together.

@@ -24,6 +24,7 @@ export interface Meeting {
   time: string | null;
   end_time?: string | null;
   updated?: string;
+  program?: Program;
   types?: string[];
   notes?: string;
   approximate?: 'yes' | 'no';
@@ -96,6 +97,17 @@ export async function fetchMeetings(
     if (!cursor) break;
   }
   return { meetings, truncated: cursor !== null };
+}
+
+/** Null if there's no such meeting, or it's no longer listed. */
+export async function fetchMeeting(id: number, signal?: AbortSignal): Promise<Meeting | null> {
+  try {
+    const { data } = await getJson<{ data: Meeting }>(`${API_URL}/meetings/${id}`, signal);
+    return data.attendance_option === 'inactive' ? null : assumeEnglish(data);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
 }
 
 export const fetchTypes = (program: Program, signal?: AbortSignal) =>

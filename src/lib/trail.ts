@@ -47,7 +47,7 @@ export function useTrail() {
   /** Replacing is for a meeting opened from its own link: the address is already there. */
   const go = useCallback((next: Meeting[], how: 'push' | 'replace' = 'push') => {
     const { trail: before, list: listBefore } = current();
-    const list = before.length ? listBefore : parseMeetingLink(location.search) ? '/' : location.pathname + location.search;
+    const list = before.length ? listBefore : parseMeetingLink(location) ? '/' : location.pathname + location.search;
     if (how === 'push' && !next.length && !before.length) return;
     const extendsBefore = next.length === before.length + 1 && before.every((m, i) => m.id === next[i].id);
     const entry: Entry = { trail: next, fromPrevious: how === 'push' && extendsBefore, list };
@@ -65,7 +65,7 @@ export function useTrail() {
 
   /** Keeps the address matching the list. A link to a meeting stays until the meeting has been looked up. */
   const showList = useCallback((path: string) => {
-    if (current().trail.length || parseMeetingLink(location.search) || path === location.pathname + location.search) return;
+    if (current().trail.length || parseMeetingLink(location) || path === location.pathname + location.search) return;
     history.replaceState(history.state, '', path);
     document.querySelector('link[rel=canonical]')?.setAttribute('href', siteUrl(path));
   }, []);
