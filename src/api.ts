@@ -13,7 +13,8 @@ const PAGE_SIZE = 2000;
 /** Stop after this many pages so a dense, zoomed-out area can't run away. */
 const MAX_PAGES = 3;
 
-export type Program = 'AA' | 'MA';
+/** The aggregator has other programs' meetings too. Only these are ever shown. */
+export const PROGRAM = 'AA';
 export type Day = number | 'any';
 
 export interface Meeting {
@@ -24,7 +25,8 @@ export interface Meeting {
   time: string | null;
   end_time?: string | null;
   updated?: string;
-  program?: Program;
+  /** Missing from meetings saved before the aggregator sent it. */
+  program?: string;
   types?: string[];
   notes?: string;
   approximate?: 'yes' | 'no';
@@ -78,14 +80,13 @@ async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
 
 export async function fetchMeetings(
   bbox: Bbox,
-  program: Program,
   day: Day,
   signal?: AbortSignal,
 ): Promise<MeetingsResult> {
   const meetings: Meeting[] = [];
   let cursor: string | null = null;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const params = new URLSearchParams({ bbox: bbox.join(','), program, limit: String(PAGE_SIZE) });
+    const params = new URLSearchParams({ bbox: bbox.join(','), program: PROGRAM, limit: String(PAGE_SIZE) });
     if (day !== 'any') params.set('day', String(day));
     if (cursor) params.set('cursor', cursor);
     const body: { data: Meeting[]; meta: { next_cursor: string | null } } = await getJson(
@@ -110,8 +111,8 @@ export async function fetchMeeting(id: number, signal?: AbortSignal): Promise<Me
   }
 }
 
-export const fetchTypes = (program: Program, signal?: AbortSignal) =>
-  getJson<MeetingType[]>(`${API_URL}/types?program=${program}`, signal);
+export const fetchTypes = (signal?: AbortSignal) =>
+  getJson<MeetingType[]>(`${API_URL}/types?program=${PROGRAM}`, signal);
 
 export interface Place {
   id: string;

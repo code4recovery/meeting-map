@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Meeting } from '../api';
-import { listPath, meetingPath, parseListLink, parseMeetingLink, pickLinked, type ListState } from './links';
+import { isShown, listPath, meetingPath, parseListLink, parseMeetingLink, pickLinked, type ListState } from './links';
 
 const meeting: Meeting = {
   id: 85255, name: 'Primary Purpose', slug: 'primary-purpose-wed', day: 3, time: '06:00:00',
@@ -40,14 +40,14 @@ it('finds a meeting that has a new id by its name', () => {
 });
 
 const list: ListState = {
-  area: [37.2, -122.1, 37.4, -121.8], program: 'AA', day: 4, attendance: 'in_person',
+  area: [37.2, -122.1, 37.4, -121.8], day: 4, attendance: 'in_person',
   types: [], excluded: [], query: '', wide: null, place: null,
 };
 
 it('reads back the links it makes to a list', () => {
   expect(listPath(list)).toBe('/?area=37.2000,-122.1000,37.4000,-121.8000&day=4');
   const full: ListState = {
-    ...list, program: 'MA', day: 'any', attendance: 'online', types: ['LGBTQI+', 'W'], excluded: ['C'],
+    ...list, day: 'any', attendance: 'online', types: ['LGBTQI+', 'W'], excluded: ['C'],
     query: 'día & noche, #1', wide: [-121.9, 37.3], place: '37.26759,-121.91509',
   };
   for (const state of [list, full]) expect(parseListLink(listPath(state).slice(1), 0)).toEqual(state);
@@ -57,5 +57,9 @@ it('ignores what it can’t use in a link to a list', () => {
   for (const search of ['', '?day=4', '?area=1,2,3', '?area=,,,', '?area=37.4,-122,37.2,-121', '?area=a,b,c,d', '?meeting=1&at=37,-121']) {
     expect(parseListLink(search, 0)).toBeNull();
   }
-  expect(parseListLink('?area=37.2,-122.1,37.4,-121.8&day=9&program=X&attendance=y&around=37,-121', 2)).toEqual({ ...list, day: 2 });
+  expect(parseListLink('?area=37.2,-122.1,37.4,-121.8&day=9&program=MA&attendance=y&around=37,-121', 2)).toEqual({ ...list, day: 2 });
+});
+
+it('shows only AA meetings, or ones saved before programs were sent', () => {
+  expect([{ ...meeting, program: 'AA' }, meeting, { ...meeting, program: 'MA' }].map(isShown)).toEqual([true, true, false]);
 });
