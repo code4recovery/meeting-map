@@ -11,7 +11,7 @@ import { useDebounced, useKeyboardHeight, useMediaQuery, useNow, usePersistentSt
 import { findLinked, isShown, listPath, parseListLink, parseMeetingLink, pickLinked } from './lib/links';
 import { listSearch, useTrail } from './lib/trail';
 import {
-  bboxAround, cleanText, distanceMiles, filterMeetings, formatDistance, hasMarker, hasPin, inView, placeBbox, placeKey, snapBbox, toGeoJson, toSections, typeApplies, typeNameMap, type Attendance,
+  areaName, bboxAround, cleanText, distanceMiles, filterMeetings, formatDistance, hasMarker, hasPin, inView, markerAt, placeBbox, placeKey, snapBbox, toGeoJson, toSections, typeApplies, typeNameMap, type Attendance,
 } from './lib/meetings';
 
 /** Wider than this covers several states: too many meetings to be a useful list. */
@@ -212,7 +212,7 @@ export function App() {
     const open = (meeting: Meeting) => {
       setTrail([meeting], 'replace');
       if (!hasMarker(meeting)) return;
-      const at: [number, number] = [meeting.longitude, meeting.latitude];
+      const at = markerAt(meeting);
       if (link.at) map.current?.showPoint(at);
       else map.current?.jumpTo(at, hasPin(meeting) ? LINK_ZOOM : IP_ZOOM);
     };
@@ -273,7 +273,7 @@ export function App() {
     setHovered(null);
     setShowTypes(false);
     if (mobile) setSnap('half');
-    if (hasMarker(meeting)) map.current?.showPoint([meeting.longitude, meeting.latitude]);
+    if (hasMarker(meeting)) map.current?.showPoint(markerAt(meeting));
   }
 
   function pickPlace(key: string) {
@@ -317,7 +317,7 @@ export function App() {
         if (latestQuery.current !== query) return;
         const found = filterMeetings(within(meetings, from), { attendance, types, excluded, query }, typeNames);
         if (found.length) {
-          map.current?.fit(found.filter(hasMarker).map((m) => [m.longitude, m.latitude]));
+          map.current?.fit(found.filter(hasMarker).map(markerAt));
           return;
         }
       }
@@ -346,7 +346,7 @@ export function App() {
     setQuery('');
     viewBeforeSaved.current = view;
     setSaved(true);
-    map.current?.fit(favoriteList.filter(hasMarker).map((m) => [m.longitude, m.latitude]));
+    map.current?.fit(favoriteList.filter(hasMarker).map(markerAt));
   }
 
   /** Using any other control goes back to finding meetings. */
@@ -411,7 +411,7 @@ export function App() {
 
   const focus = hovered ?? selected ?? (place ? visible[0] : undefined);
   const active = useMemo<ActiveMarker | null>(
-    () => (focus && hasMarker(focus) ? { at: [focus.longitude, focus.latitude], approximate: !hasPin(focus) } : null),
+    () => (focus && hasMarker(focus) ? { at: markerAt(focus), approximate: !hasPin(focus) } : null),
     [focus],
   );
   const covered = selected !== null || showTypes;
@@ -573,7 +573,7 @@ export function App() {
           {place ? (
             <div className="summary">
               <button className="button back" onClick={() => setPlace(null)}><ChevronLeft size={18} aria-hidden /> {msg.allMeetings}</button>
-              <strong>{(visible[0] && hasPin(visible[0]) && cleanText(visible[0].location)) || visible[0]?.formatted_address}</strong>
+              <strong>{visible[0] && (hasPin(visible[0]) ? cleanText(visible[0].location) || visible[0].formatted_address : areaName(visible[0]))}</strong>
             </div>
           ) : (
             !saved && (closeEnough || wide) && listQuery.data && (
