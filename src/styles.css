@@ -107,7 +107,6 @@ h1:focus { outline: none; }
 .icon-button { display: grid; place-items: center; width: var(--tap); height: var(--tap); flex: none; border-radius: 50%; color: var(--muted); }
 .icon-button:hover { background: var(--fill); }
 .favorite.on { color: var(--heart); }
-.text-button { display: inline-flex; align-items: center; gap: 5px; min-height: var(--tap); color: var(--accent); font-weight: 500; text-decoration: none; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips button { display: inline-flex; align-items: center; gap: 6px; min-height: calc(var(--tap) - 4px); padding: 0 13px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 500; }
@@ -159,6 +158,8 @@ h1:focus { outline: none; }
 .overlay-bar { display: flex; align-items: center; justify-content: space-between; padding: 16px 12px 8px 16px; }
 .overlay-tools { display: flex; }
 .overlay-bar h1 { font-size: 20px; }
+/* Lines up with the content below; icon buttons sit closer to the edge. */
+.overlay-bar > .button.compact { margin-right: 4px; }
 .back { gap: 4px; padding: 0 14px 0 9px; font-size: 14px; }
 .summary .back { margin-bottom: 8px; }
 .overlay-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 28px; }
