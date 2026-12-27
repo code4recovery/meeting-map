@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isPlaceSearch, looksLikeAddress, obviousAddresses, obviousCities, parseIpLocation, type Meeting, type Place } from '../api';
 import { pickLocale, typeName } from './i18n';
-import { assumeEnglish, bboxAround, clockIn, emailUrl, filterMeetings, hasMarker, inView, listedTypes, meetingStatus, nextMeeting, phoneUrl, safeUrl, snapBbox, toGeoJson, toSections, typeApplies, typeNameMap } from './meetings';
+import { areaName, assumeEnglish, bboxAround, clockIn, emailUrl, filterMeetings, hasMarker, inView, listedTypes, meetingStatus, nextMeeting, phoneUrl, safeUrl, snapBbox, toGeoJson, toSections, typeApplies, typeNameMap } from './meetings';
 
 const make = (m: Partial<Meeting>): Meeting => ({
   id: 1, name: 'Test', slug: 'test', day: 6, time: '12:00:00', attendance_option: 'in_person',
@@ -102,6 +102,16 @@ describe('map', () => {
     const online = make({ attendance_option: 'online', formatted_address: 'New York, NY, USA' });
     const { features } = toGeoJson([make({}), make({ attendance_option: 'hybrid' }), online]);
     expect(features.map((f) => [f.properties?.count, f.properties?.pinned])).toEqual([[2, 2], [1, 0]]);
+  });
+  it('moves online meetings off the building they used to meet in', () => {
+    const online = (latitude: number, longitude: number, formatted_address: string, approximate: 'yes' | 'no' = 'no') =>
+      make({ attendance_option: 'online', latitude, longitude, formatted_address, approximate });
+    const vine = online(37.8805668, -122.2678922, '2151 Vine St, Berkeley, CA 94709, USA');
+    const walnut = online(37.8801491, -122.2677371, '1501 Walnut St, Berkeley, CA 94709, USA');
+    const city = online(37.8715226, -122.273042, 'Berkeley, CA, USA', 'yes');
+    expect(toGeoJson([vine, walnut, city]).features.map((f) => [f.geometry.coordinates, f.properties?.count]))
+      .toEqual([[[-122.27, 37.88], 2], [[-122.273042, 37.8715226], 1]]);
+    expect([vine, city].map(areaName)).toEqual(['Berkeley, CA 94709, USA', 'Berkeley, CA, USA']);
   });
   it('marks online meetings only where a city or neighborhood is known', () => {
     const shown = (formatted_address?: string) => hasMarker(make({ attendance_option: 'online', formatted_address }));

@@ -50,6 +50,22 @@ const WIDE_ADDRESS = /^[^,]*(,\s*(USA|Canada))?$/;
 export const hasMarker = (m: Meeting): m is Located =>
   hasPin(m) || (m.latitude != null && m.longitude != null && !WIDE_ADDRESS.test(m.formatted_address ?? ''));
 
+/**
+ * Where a marker goes. Some online-only meetings still list the building they used to meet in, so those are rounded to
+ * about a kilometer, where they share a circle with their neighbors instead of pointing at an address.
+ */
+export function markerAt(m: Located): [lng: number, lat: number] {
+  const { longitude, latitude, approximate } = m;
+  if (approximate === 'yes' || hasPin(m)) return [longitude, latitude];
+  return [Number(longitude.toFixed(2)), Number(latitude.toFixed(2))];
+}
+
+/** The name of an approximate place: its address without the street. */
+export function areaName({ formatted_address = '' }: Meeting): string {
+  const parts = formatted_address.split(', ');
+  return parts.length > 3 || (parts.length > 2 && /^\d/.test(parts[0])) ? parts.slice(1).join(', ') : formatted_address;
+}
+
 /** Meetings with a pin must be in view; the rest belong to the wider loaded area. */
 export function inView(m: Meeting, [south, west, north, east]: Bbox): boolean {
   if (!hasPin(m)) return true;
@@ -57,7 +73,10 @@ export function inView(m: Meeting, [south, west, north, east]: Bbox): boolean {
 }
 
 /** One for each marker on the map. An approximate one is never the same place as a pin, even at the same spot. */
-export const placeKey = (m: Meeting) => `${hasPin(m) ? '' : '~'}${m.latitude?.toFixed(5)},${m.longitude?.toFixed(5)}`;
+export function placeKey(m: Located): string {
+  const [lng, lat] = markerAt(m);
+  return `${hasPin(m) ? '' : '~'}${lat.toFixed(5)},${lng.toFixed(5)}`;
+}
 
 /** A small box around one place, to load everything held there. */
 export function placeBbox({ latitude, longitude }: { latitude: number; longitude: number }): Bbox {
@@ -87,7 +106,7 @@ export function toGeoJson(meetings: Meeting[]): FeatureCollection<Point> {
     if (place) {
       place.count++;
       place.pinned += pinned;
-    } else places.set(key, { count: 1, pinned, at: [m.longitude, m.latitude] });
+    } else places.set(key, { count: 1, pinned, at: markerAt(m) });
   }
   return {
     type: 'FeatureCollection',
