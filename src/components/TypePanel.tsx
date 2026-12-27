@@ -1,4 +1,4 @@
-import { Ban, Check } from 'lucide-react';
+import { Ban, Check, RotateCcw } from 'lucide-react';
 import { formatNumber, locale, msg } from '../lib/i18n';
 import { TYPE_GROUPS, typeGroup } from '../lib/meetings';
 
@@ -22,7 +22,7 @@ export function TypePanel({ typeNames, counts, included, excluded, resultCount, 
     <section className="overlay" aria-label={msg.meetingTypes}>
       <header className="overlay-bar">
         <h1>{msg.meetingTypes}</h1>
-        {included.length + excluded.length > 0 && <button className="text-button" onClick={onClear}>{msg.clear}</button>}
+        {included.length + excluded.length > 0 && <button className="button compact" onClick={onClear}><RotateCcw size={16} aria-hidden /> {msg.reset}</button>}
       </header>
       <div className="overlay-scroll">
         <p className="muted small">
